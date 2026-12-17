@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#070b14">
+<title>Scale or Die</title>
+<style>
+:root{color-scheme:dark;--bg:#070b14;--ink:#dbe8ff;--mute:#7e92b6;--cy:#4de1ff;--mg:#ff5fd0;--am:#ffc24d;--gr:#5dff9b;--rd:#ff4d6d;--panel:#0e1627;--line:#1d2c4a}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+html,body{padding:0}
+#app{height:100%;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);box-sizing:border-box;display:flex;flex-direction:column;max-width:560px;margin:0 auto}
+#hud{display:flex;align-items:center;gap:6px;padding:8px 10px 4px;font-weight:700}
+.stat{white-space:nowrap;display:flex;align-items:center;gap:5px;padding:3px 8px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.stat i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.sp{flex:1}
+.ib{min-width:36px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--mute);font:inherit;font-size:12px;font-weight:700;padding:0 8px}
+.ib.on{color:var(--cy);border-color:var(--cy)}
+#radar{display:flex;gap:6px;align-items:center;padding:2px 10px 6px;overflow-x:auto;scrollbar-width:none;min-height:34px}
+#radar::-webkit-scrollbar{display:none}
+.rl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);white-space:nowrap}
+.chip{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:12.5px;font-weight:600}
+.chip b{display:inline-block;width:10px;height:10px}
+#stage{position:relative;flex:1;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#tip{position:absolute;left:10px;right:10px;top:6px;padding:8px 12px;border-radius:12px;background:rgba(14,22,39,.94);border:1px solid var(--cy);font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none}
+#tip.on{opacity:1}
+#sheet{position:absolute;left:8px;right:8px;bottom:8px;padding:10px;border-radius:16px;background:rgba(14,22,39,.97);border:1px solid var(--line);box-shadow:0 -8px 30px rgba(0,0,0,.5);display:none}
+#sheet.on{display:block;animation:up .18s ease-out}
+@keyframes up{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+.sh{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
+.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.op{padding:8px 6px;border-radius:12px;border:1.5px solid var(--line);background:#0a1120;color:var(--ink);font:inherit;text-align:center;min-height:76px}
+.op .n{display:block;font-weight:800;font-size:13px}
+.op .c{display:block;color:var(--am);font-weight:700;font-size:13px}
+.op .r{display:block;color:var(--mute);font-size:11px;line-height:1.25}
+.op[disabled]{opacity:.4}
+.op:not([disabled]):active{transform:scale(.97)}
+.why{margin:8px 0 0;font-size:12.5px;color:var(--ink)}
+.why em{color:var(--cy);font-style:normal;font-weight:700}
+.row{display:flex;gap:8px;margin-top:8px}
+.btn{flex:1;min-height:44px;border-radius:12px;border:0;font:inherit;font-weight:800;background:var(--cy);color:#03121a}
+.btn.alt{background:#16223d;color:var(--ink);border:1px solid var(--line)}
+.btn[disabled]{opacity:.4}
+#bar{padding:6px 10px 10px}
+#go{width:100%;min-height:50px;border-radius:14px;border:0;font:inherit;font-weight:800;font-size:16px;background:var(--cy);color:#03121a;box-shadow:0 0 22px rgba(77,225,255,.45)}
+#go[disabled]{background:#16223d;color:var(--mute);box-shadow:none}
+#go.pulse{animation:pl 1.2s infinite}
+@keyframes pl{50%{transform:scale(1.02)}}
+#ov{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(4,7,13,.78);backdrop-filter:blur(3px)}
+#ov.on{display:flex}
+.card{width:100%;max-width:400px;background:var(--panel);border:1px solid var(--cy);border-radius:18px;padding:18px;box-shadow:0 0 40px rgba(77,225,255,.2)}
+.card h2{margin:0 0 6px;font-size:22px}
+.card p{margin:0 0 12px;color:var(--ink)}
+.card .k{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--cy);font-weight:800;margin-bottom:4px}
+.stars{font-size:30px;letter-spacing:6px;margin:4px 0 10px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <span class="stat"><i style="background:var(--rd)"></i><span id="lv">20</span></span>
+    <span class="stat"><i style="background:var(--am)"></i><span id="cn">0</span></span>
+    <span class="stat" id="wvs"></span>
+    <span class="sp"></span>
+    <button class="ib" id="sp">x1</button>
+    <button class="ib" id="sd">♪</button>
+    <button class="ib" id="lg">EN</button>
+    <button class="ib" id="fb"></button>
+  </div>
+  <div id="radar"></div>
+  <div id="stage"><canvas id="cv"></canvas><div id="tip"></div><div id="sheet"></div><div id="ov"></div></div>
+  <div id="bar"><button id="go"></button></div>
+</div>
+<script>
+'use strict'
+const $ = s => document.querySelector(s)
+let lang = (navigator.language || '').toLowerCase().startsWith('vi') ? 'vi' : 'en'
+const TX = {
+  title: { vi: 'Scale or Die', en: 'Scale or Die' },
+  intro1: { vi: 'Traffic đang ập vào hệ thống của bạn. Chạm vào ô tròn để đặt một thành phần chặn chúng.', en: 'Traffic is rushing into your system. Tap a round pad to place a component that stops it.' },
+  intro2: { vi: 'Mỗi loại traffic bị khắc chế bởi một thành phần khác nhau. Hãy xem thanh "Sắp tới".', en: 'Each kind of traffic is countered by a different component. Watch the "Incoming" bar.' },
+  play: { vi: 'Chơi', en: 'Play' }, start: { vi: 'Bắt đầu wave', en: 'Start wave' }, running: { vi: 'Đang chạy…', en: 'Running…' },
+  incoming: { vi: 'Sắp tới', en: 'Incoming' }, wave: { vi: 'Wave', en: 'Wave' }, left: { vi: 'còn', en: 'left' },
+  place: { vi: 'Đặt thành phần', en: 'Place a component' }, upg: { vi: 'Nâng cấp', en: 'Upgrade' }, sell: { vi: 'Bán', en: 'Sell' }, max: { vi: 'Tối đa', en: 'Max' }, why: { vi: 'Vì sao', en: 'Why' },
+  win: { vi: 'Hệ thống đã sống sót', en: 'Your system survived' }, lose: { vi: 'Hệ thống sập', en: 'System down' },
+  winp: { vi: 'Cả 5 wave đều bị chặn. Bản thật sẽ có nhiều sự cố hơn: bảo mật, memory leak, deploy lỗi.', en: 'All 5 waves stopped. The full game adds more incidents: security, memory leaks, bad deploys.' },
+  losep: { vi: 'Thử đổi cách đặt: xem loại traffic nào lọt qua nhiều nhất.', en: 'Try a different setup: see which kind of traffic leaked the most.' },
+  again: { vi: 'Chơi lại', en: 'Play again' }, fb: { vi: 'Góp ý', en: 'Feedback' }, copied: { vi: 'Đã copy. Dán vào chat kèm nhận xét của bạn.', en: 'Copied. Paste it in the chat with your thoughts.' },
+  copyfail: { vi: 'Không copy được. Hãy chụp màn hình rồi gửi.', en: 'Could not copy. Send a screenshot instead.' },
+  leak: { vi: 'Lọt', en: 'Leaked' }, bonus: { vi: 'Hoàn thành wave', en: 'Wave cleared' }
+}
+const t = k => TX[k][lang]
+const TOWERS = {
+  cache: { cost: 40, range: 1.9, rate: 1.1, dmg: 9, splash: 1.0, col: '#4de1ff', n: { vi: 'Cache', en: 'Cache' }, r: { vi: 'chặn lũ đọc lặp', en: 'stops repeat reads' },
+    why: { vi: 'Cache trả lời lại các lần đọc giống nhau từ bộ nhớ, nên đánh trúng cả đám request đọc cùng lúc. Với truy vấn nặng thì gần như vô dụng.', en: 'A cache answers repeat reads from memory, so it hits a whole crowd of identical reads at once. It barely scratches heavy queries.' } },
+  rate: { cost: 50, range: 2.2, rate: 1.3, dmg: 5, slow: 0.5, col: '#ff5fd0', n: { vi: 'Rate limit', en: 'Rate limit' }, r: { vi: 'làm chậm bot', en: 'slows bots' },
+    why: { vi: 'Rate limit giới hạn số request mỗi client. Bot gửi quá nhanh nên bị chặn và làm chậm, còn người dùng thường thì không bị ảnh hưởng.', en: 'A rate limiter caps requests per client. Bots send far too fast, so they get throttled; normal users barely notice.' } },
+  app: { cost: 70, range: 2.5, rate: 0.8, dmg: 26, col: '#ffc24d', n: { vi: 'App server', en: 'App server' }, r: { vi: 'đỡ truy vấn nặng', en: 'takes heavy queries' },
+    why: { vi: 'Thêm server là thêm sức xử lý thô. Chậm mà mạnh, hợp với những truy vấn nặng mà cache và rate limit không giải quyết được.', en: 'More servers means more raw processing. Slow but strong, right for heavy queries that caches and limiters cannot solve.' } }
+}
+const MULT = { cache: { flood: 2.6, bot: 0.7, heavy: 0.45 }, rate: { flood: 0.8, bot: 2.8, heavy: 0.8 }, app: { flood: 0.9, bot: 1, heavy: 2.2 } }
+const ENEMY = {
+  flood: { hp: 18, spd: 1.25, rew: 3, col: '#4de1ff', dmg: 1, n: { vi: 'Lũ đọc', en: 'Read flood' }, tip: { vi: 'Lũ đọc: rất nhiều request giống nhau. Cache xử lý đám đông này tốt nhất.', en: 'Read flood: lots of identical requests. A cache handles crowds best.' } },
+  bot: { hp: 14, spd: 2.3, rew: 4, col: '#ff5fd0', dmg: 1, n: { vi: 'Bot', en: 'Bot' }, tip: { vi: 'Bot: gửi request quá nhanh. Rate limit làm chậm và chặn chúng.', en: 'Bot: sends requests far too fast. A rate limiter throttles and blocks it.' } },
+  heavy: { hp: 230, spd: 0.65, rew: 14, col: '#ffc24d', dmg: 3, n: { vi: 'Truy vấn nặng', en: 'Heavy query' }, tip: { vi: 'Truy vấn nặng: chậm nhưng ngốn tài nguyên. Cần App server có sức mạnh thô.', en: 'Heavy query: slow but resource hungry. Needs an App server with raw power.' } }
+}
+const WAVES = [
+  [['flood', 12, .6, 0]],
+  [['flood', 16, .5, 0], ['bot', 6, .8, 4]],
+  [['heavy', 3, 4, 0], ['flood', 14, .5, 3]],
+  [['bot', 18, .4, 0], ['flood', 14, .45, 6]],
+  [['heavy', 6, 3, 0], ['bot', 14, .4, 4], ['flood', 22, .35, 8]]
+]
+const COLS = 9, ROWS = 13
+const WP = [[-1, 1], [7, 1], [7, 4], [1, 4], [1, 7], [7, 7], [7, 10], [1, 10], [1, 12]].map(p => [p[0] + .5, p[1] + .5])
+const SLOTS = [[2, 2], [4, 2], [6, 2], [3, 3], [5, 3], [3, 5], [5, 5], [7, 5], [2, 6], [4, 6], [6, 6], [3, 8], [5, 8], [2, 9], [4, 9], [6, 9], [3, 11], [5, 11]]
+const SEG = []; let TOTAL = 0
+for (let i = 1; i < WP.length; i++) { const a = WP[i - 1], b = WP[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); SEG.push({ a, b, l, s: TOTAL }); TOTAL += l }
+function posAt(d) { for (const s of SEG) if (d <= s.s + s.l) { const f = (d - s.s) / s.l; return [s.a[0] + (s.b[0] - s.a[0]) * f, s.a[1] + (s.b[1] - s.a[1]) * f] } return WP[WP.length - 1] }
+
+let G, W = 0, H = 0, DPR = 1, cs = 40, ox = 0, oy = 0, tipT = 0, muted = false, AC = null
+function newGame() { G = { lives: 20, coins: 120, wave: 0, phase: 'prep', enemies: [], towers: [], shots: [], parts: [], queue: [], wt: 0, shake: 0, speed: 1, sel: null, slot: null, leaked: { flood: 0, bot: 0, heavy: 0 }, over: null } }
+function snd(f, d, ty, v, sl) {
+  if (muted) return
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)()
+    const o = AC.createOscillator(), g = AC.createGain(), n = AC.currentTime
+    o.type = ty || 'sine'; o.frequency.setValueAtTime(f, n); if (sl) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + sl), n + d)
+    g.gain.setValueAtTime(v || .04, n); g.gain.exponentialRampToValueAtTime(.0001, n + d); o.connect(g); g.connect(AC.destination); o.start(); o.stop(n + d)
+  } catch (e) {}
+}
+const cv = $('#cv'), ctx = cv.getContext('2d')
+function resize() { const r = $('#stage').getBoundingClientRect(); DPR = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); cs = Math.min(W / COLS, H / ROWS); ox = (W - cs * COLS) / 2; oy = (H - cs * ROWS) / 2 }
+addEventListener('resize', resize); if (window.ResizeObserver) new ResizeObserver(resize).observe($('#stage'))
+const px = (c, r) => [ox + c * cs, oy + r * cs]
+
+// ── simulation ──
+function startWave() {
+  if (G.phase !== 'prep' || G.over) return
+  G.phase = 'run'; G.wt = 0; G.queue = []
+  WAVES[G.wave].forEach(([ty, n, gap, st]) => { for (let i = 0; i < n; i++) G.queue.push({ at: st + i * gap, ty }) })
+  G.queue.sort((a, b) => a.at - b.at); G.sel = null; G.slot = null; closeSheet(); snd(300, .25, 'sawtooth', .04, 300)
+}
+function dmgTo(tw, e, base) { return base * MULT[tw.type][e.ty] }
+function step(dt) {
+  if (G.phase === 'run') {
+    G.wt += dt
+    while (G.queue.length && G.queue[0].at <= G.wt) { const q = G.queue.shift(), d = ENEMY[q.ty]; G.enemies.push({ ty: q.ty, hp: d.hp, max: d.hp, d: 0, slow: 0, wob: Math.random() * 6 }) }
+  }
+  for (const e of G.enemies) {
+    e.slow = Math.max(0, e.slow - dt); e.d += ENEMY[e.ty].spd * (e.slow > 0 ? .5 : 1) * dt
+    if (e.d >= TOTAL) { e.hp = -1; e.leak = true }
+  }
+  for (const tw of G.towers) {
+    tw.cd -= dt; if (tw.cd > 0) continue
+    const D = TOWERS[tw.type], rng = D.range * (1 + .15 * (tw.lv - 1)); let tg = null
+    for (const e of G.enemies) { if (e.hp <= 0) continue; const p = posAt(e.d); if (Math.hypot(p[0] - (tw.c + .5), p[1] - (tw.r + .5)) <= rng && (!tg || e.d > tg.d)) tg = e }
+    if (!tg) continue
+    tw.cd = 1 / (D.rate * (1 + .12 * (tw.lv - 1))); const base = D.dmg * (1 + .45 * (tw.lv - 1)), tp = posAt(tg.d)
+    const hit = e => { e.hp -= dmgTo(tw, e, base); if (D.slow) e.slow = 1.6 }
+    if (D.splash) { for (const e of G.enemies) { if (e.hp <= 0) continue; const p = posAt(e.d); if (Math.hypot(p[0] - tp[0], p[1] - tp[1]) <= D.splash) hit(e) } } else hit(tg)
+    G.shots.push({ x1: tw.c + .5, y1: tw.r + .5, x2: tp[0], y2: tp[1], col: D.col, life: .14, r: D.splash || 0 })
+    snd(tw.type === 'app' ? 200 : 520, .06, 'triangle', .015, -80)
+  }
+  for (const e of G.enemies) {
+    if (e.hp > 0) continue
+    const p = posAt(Math.min(e.d, TOTAL)), D = ENEMY[e.ty]
+    if (e.leak) { G.lives -= D.dmg; G.leaked[e.ty]++; G.shake = 9; burst(p[0], p[1], '#ff4d6d', 14, 3); snd(110, .25, 'sawtooth', .07, -50) }
+    else { G.coins += D.rew; burst(p[0], p[1], D.col, 8, 2.2); snd(760, .07, 'sine', .03, 300) }
+  }
+  G.enemies = G.enemies.filter(e => e.hp > 0)
+  for (const s of G.shots) s.life -= dt; G.shots = G.shots.filter(s => s.life > 0)
+  for (const q of G.parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt } G.parts = G.parts.filter(q => q.life > 0)
+  G.shake *= Math.pow(.02, dt)
+  if (G.lives <= 0 && !G.over) { G.over = 'lose'; G.lives = 0; overlay() }
+  if (G.phase === 'run' && !G.queue.length && !G.enemies.length && !G.over) {
+    G.coins += 20 + G.wave * 5; G.wave++; G.phase = 'prep'; snd(660, .3, 'triangle', .05, 500)
+    if (G.wave >= WAVES.length) { G.over = 'win'; overlay() } else toast(t('bonus') + ' +' + (20 + (G.wave - 1) * 5))
+  }
+}
+function burst(x, y, col, n, sp) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = sp * (.4 + Math.random()); G.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: .4 + Math.random() * .4, col }) } }
+
+// ── drawing ──
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath() }
+function pathStroke(w, col, dash, off) {
+  ctx.beginPath(); WP.forEach((p, i) => { const q = px(p[0], p[1]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]) })
+  ctx.lineWidth = w; ctx.strokeStyle = col; ctx.lineJoin = 'round'; ctx.lineCap = 'butt'; ctx.setLineDash(dash || []); ctx.lineDashOffset = off || 0; ctx.stroke(); ctx.setLineDash([])
+}
+function drawTower(type, x, y, lv, sel, ghost) {
+  const D = TOWERS[type], s = cs * .34; ctx.save(); ctx.translate(x, y); if (ghost) ctx.globalAlpha = .5
+  ctx.shadowColor = D.col; ctx.shadowBlur = sel ? 22 : 10
+  ctx.fillStyle = '#0b1324'; ctx.strokeStyle = D.col; ctx.lineWidth = 2.2
+  if (type === 'cache') { for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(0, s * .5 - i * s * .5, s, s * .38, 0, 0, 6.283); ctx.fill(); ctx.stroke() } }
+  else if (type === 'rate') { rr(-s, -s * .9, s * 2, s * 1.8, s * .35); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0; ctx.fillStyle = D.col; for (let i = -1; i <= 1; i++) ctx.fillRect(i * s * .55 - s * .1, -s * .55, s * .2, s * 1.1) }
+  else { rr(-s, -s * .9, s * 2, s * 1.8, s * .22); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0; for (let i = 0; i < 3; i++) { ctx.fillStyle = i < lv ? D.col : '#243452'; ctx.fillRect(-s * .7, -s * .6 + i * s * .55, s * 1.4, s * .3) } }
+  ctx.restore()
+  if (!ghost) { ctx.fillStyle = D.col; for (let i = 0; i < lv; i++) { ctx.beginPath(); ctx.arc(x - (lv - 1) * 4 + i * 8, y + cs * .5, 2.5, 0, 6.283); ctx.fill() } }
+}
+function drawEnemy(e, time) {
+  const D = ENEMY[e.ty], p = posAt(e.d), [x, y] = px(p[0], p[1]), r = e.ty === 'heavy' ? cs * .34 : e.ty === 'bot' ? cs * .2 : cs * .15
+  ctx.save(); ctx.translate(x, y + Math.sin(time / 120 + e.wob) * 1.5); ctx.shadowColor = D.col; ctx.shadowBlur = 10; ctx.fillStyle = D.col
+  if (e.slow > 0) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 }
+  if (e.ty === 'bot') { ctx.rotate(Math.PI / 4); ctx.fillRect(-r, -r, r * 2, r * 2) } else if (e.ty === 'heavy') { rr(-r, -r, r * 2, r * 2, r * .4); ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = '#1a1206'; ctx.fillRect(-r * .55, -r * .2, r * 1.1, r * .4) } else { ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.fill() }
+  if (e.slow > 0 && e.ty !== 'heavy') ctx.stroke()
+  ctx.restore()
+  if (e.hp < e.max) { const w = cs * .5; ctx.fillStyle = '#0006'; ctx.fillRect(x - w / 2, y - r - 8, w, 3); ctx.fillStyle = '#5dff9b'; ctx.fillRect(x - w / 2, y - r - 8, w * Math.max(0, e.hp / e.max), 3) }
+}
+function draw(time) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H)
+  ctx.save(); ctx.translate((Math.random() - .5) * G.shake, (Math.random() - .5) * G.shake)
+  const g = ctx.createLinearGradient(0, oy, 0, oy + cs * ROWS); g.addColorStop(0, '#0d2033'); g.addColorStop(1, '#081423'); ctx.fillStyle = g; rr(ox, oy, cs * COLS, cs * ROWS, 14); ctx.fill()
+  ctx.strokeStyle = 'rgba(77,225,255,.05)'; ctx.lineWidth = 1
+  for (let c = 1; c < COLS; c++) { ctx.beginPath(); ctx.moveTo(ox + c * cs, oy); ctx.lineTo(ox + c * cs, oy + ROWS * cs); ctx.stroke() }
+  for (let r = 1; r < ROWS; r++) { ctx.beginPath(); ctx.moveTo(ox, oy + r * cs); ctx.lineTo(ox + COLS * cs, oy + r * cs); ctx.stroke() }
+  ctx.save(); rr(ox, oy, cs * COLS, cs * ROWS, 14); ctx.clip()
+  pathStroke(cs * .98, '#12304a'); pathStroke(cs * .78, '#1b476b'); pathStroke(2, 'rgba(120,220,255,.35)', [6, 10], -time / 30)
+  ctx.restore()
+  const s0 = px(0, 1.5); ctx.fillStyle = '#4de1ff'; ctx.font = '700 ' + Math.round(cs * .2) + 'px system-ui'; ctx.textAlign = 'left'; ctx.fillText('USERS ▶', s0[0] + 4, s0[1] - cs * .56)
+  const b = px(1.5, 12.5); ctx.save(); ctx.shadowColor = '#5dff9b'; ctx.shadowBlur = 18; ctx.fillStyle = '#0b2418'; ctx.strokeStyle = '#5dff9b'; ctx.lineWidth = 2.5; rr(b[0] - cs * .42, b[1] - cs * .3, cs * .84, cs * .6, 9); ctx.fill(); ctx.stroke(); ctx.restore()
+  ctx.fillStyle = '#5dff9b'; ctx.textAlign = 'center'; ctx.font = '800 ' + Math.round(cs * .2) + 'px system-ui'; ctx.fillText('DB', b[0], b[1] + cs * .07)
+  for (const [c, r] of SLOTS) {
+    if (G.towers.some(t => t.c === c && t.r === r)) continue
+    const [x, y] = px(c + .5, r + .5), on = G.slot && G.slot[0] === c && G.slot[1] === r
+    ctx.beginPath(); ctx.arc(x, y, cs * .36, 0, 6.283); ctx.fillStyle = on ? 'rgba(77,225,255,.18)' : 'rgba(255,255,255,.03)'; ctx.fill()
+    ctx.setLineDash([4, 5]); ctx.strokeStyle = on ? '#4de1ff' : 'rgba(150,180,230,.4)'; ctx.lineWidth = on ? 2.5 : 1.6; ctx.stroke(); ctx.setLineDash([])
+    ctx.fillStyle = on ? '#4de1ff' : 'rgba(150,180,230,.55)'; ctx.font = '700 ' + Math.round(cs * .3) + 'px system-ui'; ctx.textAlign = 'center'; ctx.fillText('+', x, y + cs * .1)
+  }
+  if (G.sel) { const [x, y] = px(G.sel.c + .5, G.sel.r + .5), D = TOWERS[G.sel.type]; ctx.beginPath(); ctx.arc(x, y, D.range * (1 + .15 * (G.sel.lv - 1)) * cs, 0, 6.283); ctx.fillStyle = 'rgba(77,225,255,.07)'; ctx.fill(); ctx.strokeStyle = D.col; ctx.lineWidth = 1.5; ctx.setLineDash([5, 5]); ctx.stroke(); ctx.setLineDash([]) }
+  for (const tw of G.towers) { const [x, y] = px(tw.c + .5, tw.r + .5); drawTower(tw.type, x, y, tw.lv, G.sel === tw) }
+  for (const e of G.enemies) drawEnemy(e, time)
+  for (const s of G.shots) { const a = px(s.x1, s.y1), z = px(s.x2, s.y2); ctx.globalAlpha = s.life / .14; ctx.strokeStyle = s.col; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(z[0], z[1]); ctx.stroke(); if (s.r) { ctx.beginPath(); ctx.arc(z[0], z[1], s.r * cs, 0, 6.283); ctx.fillStyle = s.col + '33'; ctx.fill() } ctx.globalAlpha = 1 }
+  for (const q of G.parts) { const [x, y] = px(q.x, q.y); ctx.globalAlpha = Math.max(0, q.life * 2); ctx.fillStyle = q.col; ctx.beginPath(); ctx.arc(x, y, 2.4, 0, 6.283); ctx.fill() } ctx.globalAlpha = 1
+  ctx.restore()
+  if (G.lives <= 6 && G.phase === 'run') { const gr = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.max(W, H) * .75); gr.addColorStop(0, 'rgba(255,77,109,0)'); gr.addColorStop(1, 'rgba(255,77,109,' + (.2 + .1 * Math.sin(time / 140)) + ')'); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H) }
+}
+
+// ── ui ──
+function toast(s) { const e = $('#tip'); e.textContent = s; e.classList.add('on'); clearTimeout(tipT); tipT = setTimeout(() => e.classList.remove('on'), 4500) }
+function closeSheet() { $('#sheet').classList.remove('on'); G.slot = null; G.sel = null }
+function radar() {
+  const w = G.wave, box = $('#radar')
+  if (G.over) { box.innerHTML = ''; return }
+  if (G.phase === 'run') {
+    const cnt = {}; G.enemies.forEach(e => cnt[e.ty] = (cnt[e.ty] || 0) + 1); G.queue.forEach(q => cnt[q.ty] = (cnt[q.ty] || 0) + 1)
+    box.innerHTML = '<span class="rl">' + t('wave') + ' ' + (w + 1) + ' · ' + t('left') + '</span>' + Object.keys(cnt).map(k => chip(k, cnt[k])).join('')
+  } else box.innerHTML = '<span class="rl">' + t('incoming') + '</span>' + WAVES[w].map(g => chip(g[0], g[1])).join('')
+  box.onclick = e => { const c = e.target.closest('.chip'); if (c) toast(ENEMY[c.dataset.k].tip[lang]) }
+}
+const chip = (k, n) => '<button class="chip" data-k="' + k + '"><b style="background:' + ENEMY[k].col + ';border-radius:' + (k === 'bot' ? '2px' : k === 'heavy' ? '3px' : '50%') + '"></b>' + n + '× ' + ENEMY[k].n[lang] + '</button>'
+function hud() {
+  $('#lv').textContent = G.lives; $('#cn').textContent = Math.floor(G.coins); $('#wvs').textContent = t('wave') + ' ' + Math.min(G.wave + 1, WAVES.length) + '/' + WAVES.length
+  const go = $('#go'); go.textContent = G.phase === 'run' ? t('running') : t('start'); go.disabled = G.phase !== 'prep' || !!G.over; go.classList.toggle('pulse', G.phase === 'prep' && !G.over && !$('#sheet').classList.contains('on'))
+  $('#fb').textContent = '✎'; $('#fb').title = t('fb'); $('#fb').setAttribute('aria-label', t('fb')); $('#lg').textContent = lang === 'vi' ? 'EN' : 'VI'; $('#sp').textContent = 'x' + G.speed
+  document.querySelectorAll('.op').forEach(b => { b.disabled = G.coins < TOWERS[b.dataset.k].cost })
+  const ub = $('#ub'); if (ub) ub.disabled = G.coins < +ub.dataset.c
+}
+function openSlot(c, r) {
+  G.slot = [c, r]; G.sel = null
+  $('#sheet').innerHTML = '<div class="sh">' + t('place') + '</div><div class="opts">' + Object.keys(TOWERS).map(k => { const D = TOWERS[k]; return '<button class="op" data-k="' + k + '"><span class="n" style="color:' + D.col + '">' + D.n[lang] + '</span><span class="c">' + D.cost + '</span><span class="r">' + D.r[lang] + '</span></button>' }).join('') + '</div>'
+  $('#sheet').classList.add('on')
+}
+function openTower(tw) {
+  G.sel = tw; G.slot = null; const D = TOWERS[tw.type], up = Math.round(D.cost * .8 * tw.lv), sell = Math.round(D.cost * .6 * (1 + (tw.lv - 1) * .8))
+  $('#sheet').innerHTML = '<div class="sh">' + D.n[lang] + ' · Lv ' + tw.lv + '</div><p class="why" style="margin:0 0 6px"><em>' + t('why') + ':</em> ' + D.why[lang] + '</p><div class="row">' +
+    (tw.lv < 3 ? '<button class="btn" id="ub" data-c="' + up + '">' + t('upg') + ' · ' + up + '</button>' : '<button class="btn alt" disabled>' + t('max') + '</button>') + '<button class="btn alt" id="sb">' + t('sell') + ' +' + sell + '</button></div>'
+  $('#sheet').classList.add('on')
+}
+function overlay() {
+  const o = $('#ov'), w = G.over === 'win', stars = w ? (G.lives >= 16 ? 3 : G.lives >= 8 ? 2 : 1) : 0
+  const worst = Object.keys(G.leaked).sort((a, b) => G.leaked[b] - G.leaked[a])[0]
+  o.innerHTML = '<div class="card"><div class="k" style="color:' + (w ? 'var(--gr)' : 'var(--rd)') + '">' + (w ? '✔' : '✖') + '</div><h2>' + t(w ? 'win' : 'lose') + '</h2>' + (w ? '<div class="stars">' + '★'.repeat(stars) + '<span style="color:#2a3a5a">' + '★'.repeat(3 - stars) + '</span></div>' : '') +
+    '<p>' + t(w ? 'winp' : 'losep') + '</p>' + (!w && G.leaked[worst] ? '<p style="color:var(--mute)">' + t('leak') + ': ' + ENEMY[worst].n[lang] + ' ×' + G.leaked[worst] + '</p>' : '') + '<button class="btn" id="again">' + t('again') + '</button></div>'
+  o.classList.add('on'); snd(w ? 700 : 80, .6, w ? 'triangle' : 'sawtooth', .06, w ? 500 : -30)
+}
+function intro() {
+  $('#ov').innerHTML = '<div class="card"><div class="k">Prototype</div><h2>' + t('title') + '</h2><p>' + t('intro1') + '</p><p style="color:var(--mute)">' + t('intro2') + '</p><button class="btn" id="play">' + t('play') + '</button></div>'
+  $('#ov').classList.add('on')
+}
+function fullRefresh() { radar(); hud(); if ($('#ov').classList.contains('on') && !G.over) intro(); else if (G.over) overlay() }
+
+$('#cv').addEventListener('pointerdown', e => {
+  if (G.over) return
+  const r = cv.getBoundingClientRect(), c = Math.floor((e.clientX - r.left - ox) / cs), rw = Math.floor((e.clientY - r.top - oy) / cs)
+  const tw = G.towers.find(t => t.c === c && t.r === rw)
+  if (tw) { openTower(tw); return }
+  if (SLOTS.some(s => s[0] === c && s[1] === rw) && G.phase !== 'x') { openSlot(c, rw); return }
+  closeSheet()
+})
+$('#sheet').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return
+  if (b.classList.contains('op') && G.slot) {
+    const k = b.dataset.k, D = TOWERS[k]; if (G.coins < D.cost) return
+    G.coins -= D.cost; const tw = { type: k, c: G.slot[0], r: G.slot[1], lv: 1, cd: 0 }; G.towers.push(tw); burst(tw.c + .5, tw.r + .5, D.col, 16, 3); snd(520, .12, 'triangle', .05, 400)
+    closeSheet(); toast(D.why[lang]); return
+  }
+  if (b.id === 'ub' && G.sel) { const tw = G.sel, c = +b.dataset.c; if (G.coins < c || tw.lv >= 3) return; G.coins -= c; tw.lv++; burst(tw.c + .5, tw.r + .5, '#fff', 12, 2.5); snd(660, .14, 'triangle', .05, 500); openTower(tw) }
+  if (b.id === 'sb' && G.sel) { const tw = G.sel; G.coins += Math.round(TOWERS[tw.type].cost * .6 * (1 + (tw.lv - 1) * .8)); G.towers = G.towers.filter(x => x !== tw); closeSheet() }
+})
+$('#ov').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'play') $('#ov').classList.remove('on'); if (b.id === 'again') { newGame(); $('#ov').classList.remove('on'); closeSheet(); fullRefresh() } })
+$('#go').onclick = startWave
+$('#sp').onclick = () => { G.speed = G.speed === 1 ? 2 : G.speed === 2 ? 3 : 1 }
+$('#sd').onclick = () => { muted = !muted; $('#sd').classList.toggle('on', !muted); $('#sd').style.opacity = muted ? .5 : 1 }
+$('#lg').onclick = () => { lang = lang === 'vi' ? 'en' : 'vi'; if (G.sel) openTower(G.sel); else if (G.slot) openSlot(G.slot[0], G.slot[1]); fullRefresh() }
+$('#fb').onclick = () => {
+  const s = 'Scale or Die prototype | wave ' + (G.wave + 1) + '/' + WAVES.length + ' | lives ' + G.lives + ' | coins ' + Math.floor(G.coins) + ' | towers ' + (G.towers.map(x => x.type + x.lv).join(',') || '-') + ' | screen ' + innerWidth + 'x' + innerHeight + ' | ' + lang
+  const ok = () => toast(t('copied')), fail = () => { const ta = document.createElement('textarea'); ta.value = s; document.body.appendChild(ta); ta.select(); let r = false; try { r = document.execCommand('copy') } catch (e) {} ta.remove(); r ? ok() : toast(t('copyfail') + ' ' + s) }
+  try { navigator.clipboard.writeText(s).then(ok, fail) } catch (e) { fail() }
+}
+let last = performance.now(), acc = 0, uiT = 0
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; acc += dt * G.speed
+  while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60 }
+  draw(now); uiT += dt; if (uiT > .15) { uiT = 0; hud(); if (G.phase === 'run') radar() }
+  requestAnimationFrame(frame)
+}
+newGame(); resize(); radar(); hud(); intro(); requestAnimationFrame(frame)
+window.__g = { get G() { return G }, startWave, openSlot, step, place(k, c, r) { const D = TOWERS[k]; G.coins -= D.cost; G.towers.push({ type: k, c, r, lv: 1, cd: 0 }) }, skip() { $('#ov').classList.remove('on') } }
+</script>
+
+</body>
+</html>
