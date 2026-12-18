@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Scale or Die — server room style test</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#07080f;overflow:hidden;-webkit-tap-highlight-color:transparent}
+body{font-family:'VT323',ui-monospace,monospace;color:#e8ecff;display:grid;place-items:center}
+#stage{position:relative}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+#ui{position:absolute;inset:0;pointer-events:none}
+.px{background:#11131f;border:2px solid #3a4268;clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px);box-shadow:inset 0 -3px 0 #0a0b14}
+.hud{position:absolute;pointer-events:auto}
+#users{left:1.2%;top:2%;padding:4px 12px 6px;line-height:.9}
+#users b{font-size:calc(var(--s)*20px);font-weight:400;letter-spacing:1px;display:block}
+#users span{font-size:calc(var(--s)*8.5px);color:#8f97bd}
+#users i{font-style:normal;color:#5dff8a}
+#budget{right:1.2%;top:calc(2% + var(--s)*29px);padding:4px 10px 6px;text-align:right}
+#budget small{font-size:calc(var(--s)*7.5px);color:#8f97bd;letter-spacing:2px}
+.seg{display:flex;gap:calc(var(--s)*1px);margin-top:2px}
+.seg i{width:calc(var(--s)*6px);height:calc(var(--s)*5px);background:#ffb43b;box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
+.seg i.off{background:#262a42;box-shadow:none}
+#clock{right:1.2%;top:2%;padding:4px 10px 6px;text-align:right;line-height:.95}
+#clock b{font-size:calc(var(--s)*13px);font-weight:400;display:block}
+#clock span{font-size:calc(var(--s)*8px);color:#ff7a3d}
+#btns{left:1.2%;top:calc(2% + var(--s)*38px);display:flex;gap:6px}
+.btn{font-size:calc(var(--s)*9px);padding:2px 9px 4px;color:#e8ecff;cursor:pointer}
+#event{left:1.2%;bottom:3%;padding:4px 12px 6px;border-color:#ff7a3d;font-size:calc(var(--s)*8.5px)}
+#event em{font-style:normal;color:#ff7a3d}
+#tray{right:1.2%;bottom:3%;padding:4px 10px 6px;font-size:calc(var(--s)*8.5px);color:#8f97bd}
+#tray b{color:#e8ecff;font-weight:400}
+.tag{position:absolute;transform:translate(-50%,-100%);font-size:calc(var(--s)*7.5px);line-height:1;padding:2px 6px 3px;white-space:nowrap;background:#11131fcc;border:1px solid #3a4268;color:#c9cfee}
+#alert{position:absolute;transform:translate(0,-50%);border-color:#ff4d4d;padding:4px 10px 6px;line-height:1;pointer-events:auto;cursor:pointer}
+#alert b{font-weight:400;font-size:calc(var(--s)*10px);color:#ff4d4d;display:block}
+#alert span{font-size:calc(var(--s)*7.5px);color:#c9cfee}
+#rot{display:none;position:fixed;inset:0;z-index:9;background:#07080f;align-items:center;justify-content:center;font-size:26px;text-align:center;padding:30px}
+@media (orientation:portrait) and (max-width:700px){#rot{display:flex}}
+</style>
+</head>
+<body>
+<div id="rot">xoay ngang điện thoại</div>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="ui">
+    <div class="hud px" id="users"><b id="n">12 480</b><span>người dùng <i id="rate">+38/s</i></span></div>
+    <div class="hud px" id="budget"><small>ERROR BUDGET</small><div class="seg" id="seg"></div></div>
+    <div class="hud px" id="clock"><b id="time">20:14</b><span>BLACK FRIDAY</span></div>
+    <div class="hud" id="btns"><div class="px btn">II</div><div class="px btn">x2</div></div>
+    <div class="hud px" id="event"><em>HACKER NEWS</em> · traffic x3</div>
+    <div class="hud px" id="tray">kho: <b>App x1</b> · <b>Cáp x2</b></div>
+    <div class="px" id="alert"><b>POSTGRES <span id="dbp" style="font-size:inherit;color:inherit">93%</span></b><span>chạm để xem vì sao</span></div>
+  </div>
+</div>
+<script>
+// ---------- base resolution & integer scaling ----------
+const BW = 420, BH = 194
+const cv = document.getElementById('c'), ctx = cv.getContext('2d')
+cv.width = BW; cv.height = BH
+let S = 2
+function fit() {
+  S = Math.max(1, Math.floor(Math.min(innerWidth / BW, innerHeight / BH)))
+  cv.style.width = BW * S + 'px'; cv.style.height = BH * S + 'px'
+  const st = document.getElementById('stage')
+  st.style.width = BW * S + 'px'; st.style.height = BH * S + 'px'
+  st.style.setProperty('--s', S / 2)
+  placeTags()
+}
+
+// ---------- palette ----------
+const P = {
+  floorA: '#323858', floorB: '#2c3150', floorEdge: '#1f2239', vent: '#424972', light: '#9fb0ff',
+  wallL: '#23273f', wallR: '#2a2f4b', wallCap: '#454c78', base: '#171a2c',
+  top: '#6b76a8', left: '#434c78', right: '#30375a', edge: '#8a95c8', face: '#10121c', slot: '#1d2033',
+  g: '#5dff8a', a: '#ffb43b', r: '#ff4d4d', b: '#53c8ff', w: '#f2f4ff',
+  cRead: '#2c6dbd', cWrite: '#a57a24', cIn: '#6a71a3'
+}
+
+// ---------- isometric projection (tile 40x20) ----------
+const W = 8, H = 6, OX = 190, OY = 48, WALL = 46
+const iso = (gx, gy, z = 0) => [OX + (gx - gy) * 20, OY + (gx + gy) * 10 - z]
+const R = Math.round
+let ctxCur = ctx
+function px(x, y, c, w = 1, h = 1) { ctxCur.fillStyle = c; ctxCur.fillRect(R(x), R(y), w, h) }
+function drawOn(c, fn) { const keep = ctxCur; ctxCur = c; fn(); ctxCur = keep }
+
+// a box (or a flat tile when h = 0), rasterised column by column for crisp pixels
+function box(gx, gy, w, d, h, cTop, cL, cR) {
+  const [tx, ty] = iso(gx, gy), [rx, ry] = iso(gx + w, gy), [bx, by] = iso(gx + w, gy + d), [lx, ly] = iso(gx, gy + d)
+  if (h) {
+    for (let x = lx; x < bx; x++) { const y = ly + (x - lx) / 2; px(x, y - h, cL, 1, h) }
+    for (let x = bx; x < rx; x++) { const y = by - (x - bx) / 2; px(x, y - h, cR, 1, h) }
+  }
+  for (let x = lx; x < rx; x++) {
+    const up = x < tx ? ly - (x - lx) / 2 : ty + (x - tx) / 2
+    const lo = x < bx ? ly + (x - lx) / 2 : by - (x - bx) / 2
+    px(x, up - h, cTop, 1, Math.max(1, R(lo - up)))
+  }
+  return { lx, ly, bx, by, rx, ry, tx, ty }
+}
+function onL(k, u, v) { return [k.lx + u * (k.bx - k.lx), k.ly + u * (k.by - k.ly) - v] }
+function lineL(k, u0, u1, v, c) { const n = k.bx - k.lx; for (let i = R(u0 * n); i <= R(u1 * n); i++) { const [x, y] = onL(k, i / n, v); px(x, y, c) } }
+// walls: a point on the left wall (gx = 0) or right wall (gy = 0)
+const wallL = (gy, z) => iso(0, gy, z), wallR = (gx, z) => iso(gx, 0, z)
+function wallRect(side, a0, a1, z0, z1, c) {
+  const f = side === 'L' ? wallL : wallR
+  const [x0] = f(side === 'L' ? a1 : a0, 0), [x1] = f(side === 'L' ? a0 : a1, 0)
+  for (let x = x0; x < x1; x++) {
+    const a = side === 'L' ? a1 - (x - x0) / 20 : a0 + (x - x0) / 20
+    const [, y] = f(a, 0); px(x, y - z1, c, 1, z1 - z0)
+  }
+}
+
+// ---------- rng ----------
+let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+
+// ---------- scene ----------
+const racks = [
+  { id: 'lb', name: 'Load balancer', gx: 2, gy: 5, w: 1, d: 1, h: 20, load: .3, led: 'b', units: 2 },
+  { id: 'app1', name: 'App', gx: 2, gy: 2, w: 1, d: 1, h: 48, load: .55, led: 'g', units: 6 },
+  { id: 'app2', name: 'App', gx: 5, gy: 5, w: 1, d: 1, h: 48, load: .8, led: 'g', units: 6 },
+  { id: 'cache', name: 'Cache', gx: 6, gy: 0, w: 1, d: 1, h: 38, load: .4, led: 'b', units: 4 },
+  { id: 'db', name: 'Postgres', gx: 6, gy: 3, w: 2, d: 2, h: 54, load: .93, led: 'r', units: 7, db: 1 }
+]
+const byId = Object.fromEntries(racks.map(r => [r.id, r]))
+const paths = {
+  inb: { pts: [[0.05, 5.5], [2, 5.5]], cable: P.cIn },
+  lb1: { pts: [[2.5, 5], [2.5, 3]], cable: P.cIn },
+  lb2: { pts: [[3, 5.5], [5, 5.5]], cable: P.cIn },
+  a1c: { pts: [[3, 2.4], [4.6, 2.4], [4.6, 0.5], [6, 0.5]], cable: P.cRead },
+  a1d: { pts: [[3, 2.75], [5.3, 2.75], [5.3, 3.6], [6, 3.6]], cable: P.cWrite, to: 'db' },
+  a2d: { pts: [[6, 5.6], [7.1, 5.6], [7.1, 5]], cable: P.cRead, to: 'db' },
+  cd: { pts: [[6.5, 1], [6.5, 3]], cable: P.cRead, to: 'db', dash: 1 }
+}
+for (const p of Object.values(paths)) {
+  p.seg = []; p.L = 0; p.q = []
+  for (let i = 1; i < p.pts.length; i++) { const a = p.pts[i - 1], b = p.pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); p.seg.push([a, b, l]); p.L += l }
+}
+function at(p, s) {
+  for (const [a, b, l] of p.seg) { if (s <= l) { const t = s / l; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] } s -= l }
+  return p.pts[p.pts.length - 1]
+}
+
+// ---------- static layer ----------
+const bg = document.createElement('canvas'); bg.width = BW; bg.height = BH
+const ventTiles = new Set(['2,3', '1,5', '4,5', '6,1', '3,1'])
+function buildStatic() {
+  const b = bg.getContext('2d')
+  b.fillStyle = '#07080f'; b.fillRect(0, 0, BW, BH)
+  drawOn(b, () => {
+    // walls with cap and skirting
+    wallRect('L', 0, H, 0, WALL, P.wallL); wallRect('L', 0, H, WALL - 2, WALL + 1, P.wallCap); wallRect('L', 0, H, 0, 3, P.base)
+    wallRect('R', 0, W, 0, WALL, P.wallR); wallRect('R', 0, W, WALL - 2, WALL + 1, P.wallCap); wallRect('R', 0, W, 0, 3, P.base)
+    px(iso(0, 0)[0], iso(0, 0)[1] - WALL, '#191c30', 1, WALL)
+    // floor
+    for (let gy = 0; gy < H; gy++) for (let gx = 0; gx < W; gx++) {
+      const k = box(gx, gy, 1, 1, 0, (gx + gy) % 2 ? P.floorA : P.floorB)
+      for (let x = k.lx; x < k.tx; x++) px(x, k.ly - (x - k.lx) / 2, P.floorEdge)
+      for (let x = k.tx; x < k.rx; x++) px(x, k.ty + (x - k.tx) / 2, P.floorEdge)
+      if (ventTiles.has(gx + ',' + gy)) for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) { const [x, y] = iso(gx + .18 + i * .16, gy + .2 + j * .2); px(x, y, P.vent) }
+    }
+    // light pools from ceiling lamps
+    b.globalAlpha = .07
+    for (const [cx, cy] of [[2.5, 3.5], [5.5, 2], [5, 5]]) for (let r = 1; r <= 3; r++) for (let gy = 0; gy < H; gy++) for (let gx = 0; gx < W; gx++) if (Math.abs(gx + .5 - cx) + Math.abs(gy + .5 - cy) < r) box(gx, gy, 1, 1, 0, P.light)
+    b.globalAlpha = 1
+    // wall dashboard (diegetic chart)
+    wallRect('R', 1.4, 3.9, 14, 40, '#0b0c14'); wallRect('R', 1.5, 3.8, 16, 38, '#0e1a22')
+    const [sx0] = wallR(1.6, 0), [sx1] = wallR(3.7, 0)
+    for (let x = sx0; x < sx1; x++) {
+      const u = (x - sx0) / (sx1 - sx0), base = wallR(1.6 + u * 2.1, 0)[1]
+      px(x, base - (18 + 4 + u * 10 + 14 * Math.pow(u, 2) + Math.sin(u * 21) * 1.2), P.g)
+      px(x, base - (u < .6 ? 18 + u * 22 : 31 + u * 5), u > .6 ? P.r : P.a)
+    }
+    // air conditioner on the right wall
+    wallRect('R', 4.1, 5.7, 4, 38, '#7f89b0'); wallRect('R', 4.1, 5.7, 36, 38, '#a4add0')
+    for (let z = 8; z < 34; z += 4) wallRect('R', 4.2, 5.6, z, z + 1, '#59618a')
+    // exit sign + fiber entry panel on the left wall
+    wallRect('L', 0.6, 1.6, 34, 40, '#1f8a4c'); wallRect('L', 0.75, 1.45, 36, 38, '#9dffc4')
+    wallRect('L', 4.9, 6, 6, 30, '#0d0e18'); wallRect('L', 4.9, 6, 29, 30, '#454c78')
+    // cables
+    for (const p of Object.values(paths)) for (const [a, c, l] of p.seg) {
+      const n = Math.ceil(l * 28)
+      for (let i = 0; i <= n; i++) {
+        if (p.dash && (i % 5) > 2) continue
+        const [x, y] = iso(a[0] + (c[0] - a[0]) * i / n, a[1] + (c[1] - a[1]) * i / n)
+        px(x - 1, y + 1, '#0c0d18', 3, 1); px(x - 1, y - 1, p.cable, 3, 2)
+      }
+    }
+  })
+}
+
+// ---------- traffic simulation (visual only) ----------
+const SPEED = 2.6, GAP = .2
+let t = 0, served = 12480, errors = 0, budget = 9, lastSvc = 0
+const fx = []   // particles: smoke, drops
+function spawn(pid, type) {
+  const p = paths[pid], last = p.q[p.q.length - 1]
+  if (last && last.s < GAP + .02) { drop(p, 0, type); return false }
+  p.q.push({ s: 0, type, wait: 0 }); return true
+}
+function drop(p, s, type) {
+  const [gx, gy] = at(p, s), [x, y] = iso(gx, gy)
+  errors++
+  for (let i = 0; i < 6; i++) fx.push({ k: 'drop', x, y: y - 2, vx: (rnd() - .5) * 30, vy: -20 - rnd() * 25, life: .7 })
+}
+function arrive(pid, pk) {
+  const r = pid
+  if (r === 'inb') spawn(rnd() < .5 ? 'lb1' : 'lb2', 'in')
+  else if (r === 'lb1') { const rd = rnd() < .7; spawn(rd ? 'a1c' : 'a1d', rd ? 'r' : 'w') }
+  else if (r === 'lb2') spawn('a2d', rnd() < .7 ? 'r' : 'w')
+  else if (r === 'a1c') { if (rnd() < .2) spawn('cd', 'r'); else served++ }
+  return true
+}
+const DBQ = ['a1d', 'a2d', 'cd']; let rr = 0
+let inbAcc = 0
+function step(dt) {
+  t += dt
+  inbAcc += dt
+  while (inbAcc > .11) { inbAcc -= .11; spawn('inb', 'in') }
+  for (const [pid, p] of Object.entries(paths)) {
+    for (let i = 0; i < p.q.length; i++) {
+      const k = p.q[i], lim = i === 0 ? p.L : p.q[i - 1].s - GAP
+      const ns = Math.min(k.s + SPEED * dt, lim)
+      k.wait = ns - k.s < SPEED * dt * .5 ? k.wait + dt : 0
+      k.s = ns
+    }
+    if (p.to !== 'db') while (p.q.length && p.q[0].s >= p.L - 1e-6) { arrive(pid, p.q.shift()) }
+    // timeouts at the head of a jammed queue
+    if (p.q.length && p.q[0].wait > 2.6) { drop(p, p.q[0].s, p.q[0].type); p.q.shift() }
+  }
+  // the database is slow: one request every 0.3 s
+  if (t - lastSvc > .3) {
+    for (let n = 0; n < 3; n++) { const p = paths[DBQ[rr++ % 3]]; if (p.q.length && p.q[0].s >= p.L - 1e-6) { p.q.shift(); served++; lastSvc = t; break } }
+  }
+  const qlen = DBQ.reduce((a, id) => a + paths[id].q.filter(k => k.wait > .2).length, 0)
+  byId.db.load = Math.min(.99, .78 + qlen * .015)
+  // smoke from the overloaded database
+  if (rnd() < dt * 9) { const k = byId.db.k; if (k) fx.push({ k: 'smoke', x: k.tx - 6 + rnd() * 20, y: k.ty - byId.db.h + 6, vx: (rnd() - .3) * 6, vy: -8 - rnd() * 6, life: 2.2, r: 1 + rnd() * 1.5 }) }
+  for (const f of fx) { f.x += f.vx * dt; f.y += f.vy * dt; f.life -= dt; if (f.k === 'drop') f.vy += 70 * dt; else f.r += dt * 1.2 }
+  for (let i = fx.length - 1; i >= 0; i--) if (fx[i].life <= 0) fx.splice(i, 1)
+}
+
+// ---------- drawing ----------
+const TECH = [
+  '..HHH..', '.HHHHH.', '.HSSSH.', '..SSS..', '.OOOOO.', 'OOOOOOO', 'S.OOO.S', '..OOO..', '..PPP..', '..P.P..', '.KK.KK.']
+const TCOL = { H: '#3b2a20', S: '#f1c19a', O: '#ff7a3d', P: '#2b3a67', K: '#0c0c12' }
+function drawTech(gx, gy, flip, frame) {
+  const [x, y] = iso(gx, gy), ox = R(x) - 3, oy = R(y) - 11 - (frame % 2)
+  px(ox + 1, R(y), 'rgba(0,0,0,.35)', 6, 1)
+  TECH.forEach((row, j) => {
+    let r = row
+    if (j === 9 && frame % 2) r = '..P..P.'
+    if (j === 10 && frame % 2) r = '.KK..KK'
+    ;[...r].forEach((ch, i) => { if (ch !== '.') px(flip ? ox + 6 - i : ox + i, oy + j, TCOL[ch]) })
+  })
+}
+function ledColor(r) { return r.db ? P.r : r.load > .75 ? P.a : P[r.led] }
+function drawRack(r) {
+  let jx = 0
+  if (r.db && Math.sin(t * 40) > .92) jx = 1
+  const ox = OX;
+  const k = box(r.gx + jx / 32, r.gy, r.w, r.d, r.h, P.top, P.left, P.right)
+  r.k = k
+  // dark outline on the silhouette's lower edges
+  for (let x = k.lx; x < k.bx; x++) px(x, k.ly + (x - k.lx) / 2, '#0b0c16')
+  for (let x = k.bx; x < k.rx; x++) px(x, k.by - (x - k.bx) / 2, '#0b0c16')
+  // highlight on the front vertical edge and top edges
+  px(k.bx, k.by - r.h, P.edge, 1, r.h)
+  for (let x = k.lx; x < k.tx; x++) px(x, k.ly - (x - k.lx) / 2 - r.h, P.edge)
+  // right face vents
+  for (let x = k.bx + 3; x < k.rx - 2; x += 3) { const y = k.by - (x - k.bx) / 2; px(x, y - r.h + 5, '#232842', 1, r.h - 9) }
+  // front panel with rack units
+  const top = r.h - 4
+  for (let v = 4; v <= top; v++) lineL(k, .1, .9, v, P.face)
+  const step = Math.max(5, Math.floor((top - 4) / r.units))
+  for (let u = 0; u < r.units; u++) {
+    const v = 6 + u * step
+    if (v > top - 2) break
+    lineL(k, .14, .86, v, P.slot); lineL(k, .14, .86, v + 1, P.slot)
+    // blinking LEDs, faster when busy
+    for (let L = 0; L < (r.w > 1 ? 4 : 2); L++) {
+      const on = rnd() < .25 + r.load * .6
+      const uu = .2 + L * (r.w > 1 ? .06 : .09)
+      const [x, y] = onL(k, uu, v + 1)
+      px(x, y, on ? ledColor(r) : '#2a2d40')
+      if (on && r.load > .85) { ctxCur.globalAlpha = .25; px(x - 1, y - 1, ledColor(r), 3, 3); ctxCur.globalAlpha = 1 }
+    }
+    // disk bays for the database
+    if (r.db) for (let d = 0; d < 6; d++) { const [x, y] = onL(k, .5 + d * .055, v + 1); px(x, y, '#3a3f5c') }
+  }
+  // load meter above the rack: 5 segments, shape + colour
+  const segs = Math.round(r.load * 5), col = r.load > .85 ? P.r : r.load > .65 ? P.a : P.g
+  const mx = R(k.tx) - 7, my = R(k.ty - r.h) - 8
+  px(mx - 1, my - 1, '#0b0c16', 17, 5)
+  for (let i = 0; i < 5; i++) px(mx + i * 3, my, i < segs ? col : '#2a2d40', 2, 3)
+  if (r.db && Math.sin(t * 8) > 0) px(mx + 17, my - 1, P.r, 2, 5)
+}
+function drawPacket(gx, gy, type, blocked) {
+  const [x, y] = iso(gx, gy)
+  const c = type === 'w' ? P.a : type === 'r' ? P.b : P.w
+  px(x - 2, y - 3, '#0b0c16', 5, 4); px(x - 1, y - 3, c, 3, 3); px(x - 1, y - 3, '#ffffff', 1, 1)
+  if (blocked) px(x - 1, y - 5, P.r, 3, 1)
+}
+
+function frame(now) {
+  const dt = Math.min(.05, (now - (frame.last || now)) / 1000); frame.last = now
+  step(dt)
+  ctxCur = ctx
+  ctx.drawImage(bg, 0, 0)
+  // red heat glow on the floor around the database
+  ctx.globalAlpha = .1 + .07 * Math.sin(t * 5)
+  for (let gy = 2; gy < 6; gy++) for (let gx = 5; gx < 8; gx++) box(gx, gy, 1, 1, 0, P.r)
+  ctx.globalAlpha = 1
+  // fiber panel LEDs (left wall)
+  for (let i = 0; i < 6; i++) { const g = 5.05 + i * .16, [x, y] = iso(0, g); if (rnd() < .6) px(x, y - 20, '#53c8ff', 1, 2); if (rnd() < .5) px(x, y - 12, '#5dff8a') }
+  // depth-sorted drawables
+  const list = []
+  for (const r of racks) list.push({ d: r.gx + r.w / 2 + r.gy + r.d / 2, f: () => drawRack(r) })
+  for (const p of Object.values(paths)) for (const k of p.q) { const [gx, gy] = at(p, k.s); list.push({ d: gx + gy, f: () => drawPacket(gx, gy, k.type, k.wait > .6) }) }
+  const tp = (t * .3) % 2, tgx = tp < 1 ? 5.9 + tp * .9 : 6.8 - (tp - 1) * .9, tgy = 5.85
+  list.push({ d: tgx + tgy, f: () => drawTech(tgx, tgy, tp >= 1, Math.floor(t * 6)) })
+  list.sort((a, b) => a.d - b.d).forEach(o => o.f())
+  // particles
+  for (const f of fx) {
+    if (f.k === 'smoke') { ctx.globalAlpha = Math.max(0, f.life / 2.2) * .55; px(f.x, f.y, '#8a8fa6', R(f.r) + 1, R(f.r) + 1) }
+    else { ctx.globalAlpha = Math.max(0, f.life / .7); px(f.x, f.y, P.r, 2, 2) }
+  }
+  ctx.globalAlpha = 1
+  // technician's worry bubble
+  if (Math.sin(t * 2) > 0) { const [x, y] = iso(tgx, tgy); px(x - 1, y - 21, P.w, 4, 7); px(x, y - 20, P.r, 2, 3); px(x, y - 16, P.r, 2, 1) }
+  hud()
+  requestAnimationFrame(frame)
+}
+
+// ---------- HUD ----------
+const seg = document.getElementById('seg')
+for (let i = 0; i < 12; i++) seg.appendChild(document.createElement('i'))
+let lastHud = 0, lastServed = served, rate = 38
+function hud() {
+  if (t - lastHud < .25) return
+  rate = R(rate * .7 + ((served - lastServed) / (t - lastHud)) * .3); lastServed = served; lastHud = t
+  document.getElementById('n').textContent = served.toLocaleString('vi-VN').replace(/\./g, ' ')
+  document.getElementById('rate').textContent = '+' + rate + '/s'
+  budget = Math.max(2, 9 - Math.floor(errors / 60))
+  ;[...seg.children].forEach((e, i) => e.className = i < budget ? '' : 'off')
+  document.getElementById('dbp').textContent = R(byId.db.load * 100) + '%'
+  const mins = 14 + Math.floor(t / 4); document.getElementById('time').textContent = '20:' + String(mins % 60).padStart(2, '0')
+}
+function placeTags() {
+  document.querySelectorAll('.tag').forEach(e => e.remove())
+  const ui = document.getElementById('ui')
+  for (const r of racks) {
+    const [x] = iso(r.gx + r.w / 2, r.gy + r.d / 2), y = iso(r.gx, r.gy)[1] - r.h - 12
+    const e = document.createElement('div'); e.className = 'tag'; e.textContent = r.name
+    e.style.left = x * S + 'px'; e.style.top = y * S + 'px'; ui.appendChild(e)
+  }
+  const [ix, iy] = iso(0, 5.45); const e = document.createElement('div'); e.className = 'tag'; e.textContent = 'Internet'
+  e.style.left = (ix - 4) * S + 'px'; e.style.top = (iy - 33) * S + 'px'; ui.appendChild(e)
+  const [ax, ay] = iso(8, 4.2); const al = document.getElementById('alert')
+  al.style.left = (ax + 4) * S + 'px'; al.style.top = (ay - 30) * S + 'px'
+}
+
+buildStatic()
+addEventListener('resize', fit); fit()
+requestAnimationFrame(frame)
+</script>
+</body>
+</html>
