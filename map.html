@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Scale or Die — live service map style test</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#090a12;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none}
+body{font-family:'VT323',ui-monospace,monospace;color:#e8ecff;display:grid;place-items:center}
+#stage{position:relative;--s:1}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+#ui{position:absolute;inset:0;pointer-events:none}
+.px{background:#12142199;backdrop-filter:blur(2px);border:2px solid #343b63;clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px)}
+.solid{background:#121421}
+.hud{position:absolute;pointer-events:auto}
+#users{left:1%;top:1.5%;padding:2px 10px 4px;line-height:.9}
+#users b{font-size:calc(var(--s)*18px);font-weight:400;display:block}
+#users span{font-size:calc(var(--s)*8px);color:#8f97bd}
+#users i{font-style:normal;color:#5dff8a}
+#clock{right:1%;top:1.5%;padding:2px 10px 4px;text-align:right;line-height:.95}
+#clock b{font-size:calc(var(--s)*12px);font-weight:400}
+#clock span{font-size:calc(var(--s)*8px);color:#ff7a3d;margin-left:6px}
+#clock small{display:block;font-size:calc(var(--s)*7px);color:#8f97bd;letter-spacing:1px}
+.seg{display:flex;gap:calc(var(--s)*1px);margin-top:2px;justify-content:flex-end}
+.seg i{width:calc(var(--s)*5px);height:calc(var(--s)*4px);background:#ffb43b}
+.seg i.off{background:#262a42}
+#event{left:1%;bottom:2%;padding:2px 10px 4px;border-color:#ff7a3d;font-size:calc(var(--s)*8px)}
+#event em{font-style:normal;color:#ff7a3d}
+#add{right:1%;bottom:2%;padding:2px 12px 4px;font-size:calc(var(--s)*8.5px);cursor:pointer;border-color:#5d6794}
+.lbl{position:absolute;transform:translate(-50%,0);text-align:center;line-height:.9;white-space:nowrap}
+.lbl b{font-weight:400;font-size:calc(var(--s)*7.5px);color:#e8ecff;display:block}
+.lbl span{font-size:calc(var(--s)*6px);color:#8f97bd}
+.zl{position:absolute;font-size:calc(var(--s)*6.5px);color:#5d6794;white-space:nowrap}
+.el{position:absolute;transform:translate(-50%,-100%);font-size:calc(var(--s)*6px);color:#8f97bd;white-space:nowrap;background:#090a12cc;padding:0 3px}
+.el.bad{color:#ff6b5b}.el.warn{color:#ffb43b}
+#alert{position:absolute;transform:translate(-50%,-100%);border-color:#ff4d4d;padding:2px 8px 4px;line-height:1;pointer-events:auto;cursor:pointer;white-space:nowrap}
+#alert b{font-weight:400;font-size:calc(var(--s)*8px);color:#ff6b5b;display:block}
+#alert span{font-size:calc(var(--s)*6.5px);color:#c9cfee}
+#insp{position:absolute;z-index:5;top:17%;width:41%;padding:8px 12px;display:none;pointer-events:auto;font-size:calc(var(--s)*7.5px);overflow:hidden}
+#insp.on{display:block}
+#insp h3{font-weight:400;font-size:calc(var(--s)*11px);line-height:1}
+#insp .sub{color:#8f97bd;font-size:calc(var(--s)*6.5px);margin-bottom:5px}
+#insp .x{position:absolute;right:10px;top:6px;font-size:calc(var(--s)*10px);cursor:pointer;color:#8f97bd}
+.row{display:grid;grid-template-columns:38% 26% 1fr;align-items:center;gap:6px;margin:2px 0}
+.row .k{color:#8f97bd}.row .v.bad{color:#ff6b5b}.row .v.warn{color:#ffb43b}.row .v.ok{color:#5dff8a}
+.row canvas{width:100%;height:calc(var(--s)*10px)}
+.sec{color:#5d6794;margin:6px 0 2px;font-size:calc(var(--s)*6.5px);letter-spacing:1px}
+.knob{display:flex;align-items:center;justify-content:space-between;margin:2px 0}
+.step{display:flex;gap:4px;align-items:center}
+.step i{font-style:normal;display:inline-grid;place-items:center;width:calc(var(--s)*11px);height:calc(var(--s)*10px);border:1px solid #5d6794;cursor:pointer}
+.step b{font-weight:400;min-width:calc(var(--s)*16px);text-align:center}
+#rot{display:none;position:fixed;inset:0;z-index:9;background:#090a12;align-items:center;justify-content:center;font-size:26px;text-align:center;padding:30px}
+@media (orientation:portrait) and (max-width:700px){#rot{display:flex}}
+</style>
+</head>
+<body>
+<div id="rot">xoay ngang điện thoại</div>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="ui">
+    <div class="hud px solid" id="users"><b id="n">12 480</b><span>người dùng · <i id="rate">2.3k</i> req/s</span></div>
+    <div class="hud px solid" id="clock"><b id="time">20:14</b><span>BLACK FRIDAY</span><small>ERROR BUDGET</small><div class="seg" id="seg"></div></div>
+    <div class="hud px solid" id="event"><em>20:00 Black Friday</em> · traffic x3</div>
+    <div class="hud px solid" id="add">+ thêm</div>
+    <div class="px solid" id="alert"><b>postgres: hết connection</b><span>chạm để xem</span></div>
+    <div class="px solid" id="insp"></div>
+  </div>
+</div>
+<script>
+// ===== base resolution, integer scaling =====
+const BW = 420, BH = 194
+const cv = document.getElementById('c'), ctx = cv.getContext('2d')
+cv.width = BW; cv.height = BH
+let S = 2
+const R = Math.round
+function px(x, y, c, w = 1, h = 1) { ctx.fillStyle = c; ctx.fillRect(R(x), R(y), w, h) }
+
+const C = { bg: '#090a12', grid: '#10121d', zone: '#0e1019', zoneB: '#1f2440', sub: '#11131f', subB: '#1a1e34',
+  edge: '#3b4573', ok: '#5dff8a', warn: '#ffb43b', bad: '#ff4d4d', cyan: '#53c8ff', w: '#e8ecff', o: '#8a95c8', panel: '#151829' }
+
+// ===== sprites (one char = one pixel) =====
+const SPR = {
+  web: ['oooooooooooooo', 'obRbYbGbbbbbbo', 'oooooooooooooo', 'owwwwwwwwwwwwo', 'owllllllwwwwwo', 'owwwwwwwwwwwwo', 'owlllllllllwwo', 'owlllllwwwwwwo', 'owwwwwwwwwwwwo', 'owllllwwwwwwwo', 'owwwwwwwwwwwwo', 'oooooooooooooo'],
+  mobile: ['oooooooo', 'owwwwwwo', 'owllllwo', 'owwwwwwo', 'owlllwwo', 'owwwwwwo', 'owllllwo', 'owwwwwwo', 'owlllwwo', 'owwwwwwo', 'oooooooo', 'ooookooo', 'oooooooo'],
+  svc: ['....cccc....', '..cc' + 'tttt' + 'cc..', 'cc' + 'tttttttt' + 'cc', 'c.cc' + 'tttt' + 'cc.c', 'c...cccc...c', 'c.....c....c', 'c.....c....c', 'c.....c....c', 'cc....c...cc', '..cc..c.cc..', '....ccc.....'],
+  db: ['...oooooo...', '.oottttttoo.', 'otttttttttto', '.oottttttoo.', 'o..oooooo..o', 'o..........o', 'oo........oo', 'o.oooooooo.o', 'o..........o', 'o..........o', '.oo......oo.', '...oooooo...'],
+  bolt: ['...yy.', '..yy..', '.yy...', 'yyyyy.', '..yy..', '.yy...', 'yy....']
+}
+const SC = { o: '#8a95c8', b: '#343b63', R: '#ff4d4d', Y: '#ffb43b', G: '#5dff8a', w: '#1b1f33', l: '#56608f', k: '#0b0c16', c: '#5dff8a', t: '#27503a', y: '#ffb43b' }
+function spr(name, x, y, map = {}) {
+  SPR[name].forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.' && ch !== ' ') px(x + i, y + j, map[ch] || SC[ch]) }))
+}
+function line(x0, y0, x1, y1, c) { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let i = 0; i <= n; i++) px(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, c) }
+const ICON = {
+  web: (x, y) => spr('web', x - 7, y - 6),
+  mobile: (x, y) => spr('mobile', x - 4, y - 6),
+  alb: (x, y) => { const c = C.cyan; line(x - 7, y, x - 2, y, c); line(x - 2, y, x + 5, y - 5, c); line(x - 2, y, x + 5, y, c); line(x - 2, y, x + 5, y + 5, c);
+    for (const dy of [-5, 0, 5]) { px(x + 5, y + dy - 1, c, 2, 3) } px(x - 8, y - 1, c, 2, 3) },
+  svc: (x, y, hot) => spr('svc', x - 6, y - 6, hot ? { c: C.warn, t: '#5a4316' } : {}),
+  redis: (x, y) => { for (let i = 0; i < 12; i++) { px(x - 6 + i, y - 6, '#ff6b5b'); px(x - 6 + i, y + 5, '#ff6b5b'); px(x - 6, y - 6 + i, '#ff6b5b'); px(x + 5, y - 6 + i, '#ff6b5b') } px(x - 6, y - 6, C.panel); px(x + 5, y - 6, C.panel); px(x - 6, y + 5, C.panel); px(x + 5, y + 5, C.panel); spr('bolt', x - 3, y - 3) },
+  db: (x, y) => spr('db', x - 6, y - 6, { o: '#7fb2ff', t: '#1d3358' })
+}
+
+// ===== the system =====
+const nodes = [
+  { id: 'web', name: 'Web', meta: '8.2k người', x: 38, y: 82, icon: 'web', client: 1 },
+  { id: 'mobile', name: 'Mobile', meta: '4.3k người', x: 38, y: 142, icon: 'mobile', client: 1 },
+  { id: 'alb', name: 'load balancer', meta: 'ALB · managed', x: 117, y: 112, icon: 'alb', load: .3 },
+  { id: 'webapi', name: 'web-api', meta: '3 pods', x: 214, y: 72, icon: 'svc', load: .5, pods: 3 },
+  { id: 'mobapi', name: 'mobile-api', meta: '2 pods', x: 214, y: 148, icon: 'svc', load: .78, pods: 2 },
+  { id: 'redis', name: 'redis', meta: 'cache · 1 node', x: 346, y: 72, icon: 'redis', load: .35, pods: 1 },
+  { id: 'pg', name: 'postgres', meta: 'db.m5.large', x: 346, y: 148, icon: 'db', load: .95, pods: 1, db: 1 }
+]
+const N = Object.fromEntries(nodes.map(n => [n.id, n]))
+const NW = 36, NH = 30
+const E = (pts, lbl, cls) => ({ pts, lbl, cls, q: [] })
+const edges = {
+  e1: E([[56, 82], [80, 82], [80, 107], [99, 107]]),
+  e2: E([[56, 142], [80, 142], [80, 117], [99, 117]]),
+  e3: E([[135, 107], [160, 107], [160, 72], [196, 72]], '1.2k rps'),
+  e4: E([[135, 117], [160, 117], [160, 148], [196, 148]], '1.1k rps'),
+  e5: E([[232, 67], [328, 67]], '960 rps · 1ms'),
+  e6: E([[232, 77], [290, 77], [290, 143], [328, 143]], '310 rps · 1.4s', 'warn', 1),
+  e7: E([[232, 153], [328, 153]], '1.1k rps · p99 2.4s', 'bad', 1)
+}
+for (const e of Object.values(edges)) {
+  e.seg = []; e.L = 0
+  for (let i = 1; i < e.pts.length; i++) { const a = e.pts[i - 1], b = e.pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); e.seg.push([a, b, l]); e.L += l }
+}
+edges.e6.db = edges.e7.db = 1
+function at(e, s) { for (const [a, b, l] of e.seg) { if (s <= l) { const t = s / l; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] } s -= l } return e.pts[e.pts.length - 1] }
+
+// ===== static layer: grid, zones, edges =====
+const bg = document.createElement('canvas'); bg.width = BW; bg.height = BH
+function zone(x, y, w, h, fill, border, dash) {
+  px(x, y, fill, w, h)
+  for (let i = 0; i < w; i++) if (!dash || (i % 4) < 2) { px(x + i, y, border); px(x + i, y + h - 1, border) }
+  for (let j = 0; j < h; j++) if (!dash || (j % 4) < 2) { px(x, y + j, border); px(x + w - 1, y + j, border) }
+}
+function buildStatic() {
+  const keep = ctx; const b = bg.getContext('2d')
+  const old = ctx.fillRect; // draw through px by swapping the context
+  swap(b, () => {
+    px(0, 0, C.bg, BW, BH)
+    for (let x = 0; x < BW; x += 10) for (let y = 0; y < BH; y += 10) px(x, y, C.grid)
+    zone(6, 36, 66, 150, '#0c0d16', '#1b1f36', 1)
+    zone(78, 36, 336, 150, C.zone, C.zoneB, 1)
+    zone(86, 50, 62, 130, C.sub, C.subB)
+    zone(156, 50, 116, 130, C.sub, C.subB)
+    zone(280, 50, 128, 130, C.sub, C.subB)
+    for (const [k, e] of Object.entries(edges)) {
+      const thick = /e1|e2/.test(k) ? 2 : 3
+      for (const [a, c, l] of e.seg) {
+        const n = Math.ceil(l)
+        for (let i = 0; i <= n; i++) {
+          const x = a[0] + (c[0] - a[0]) * i / n, y = a[1] + (c[1] - a[1]) * i / n
+          const col = e.cls === 'bad' ? '#5a2430' : e.cls === 'warn' ? '#5a4520' : C.edge
+          px(x - (thick > 2 ? 1 : 0), y - (thick > 2 ? 1 : 0), col, thick > 2 ? 2 : 1, thick > 2 ? 2 : 1)
+        }
+      }
+      // arrow head at the target
+      const [x, y] = e.pts[e.pts.length - 1]
+      const col = e.cls === 'bad' ? '#ff6b5b' : e.cls === 'warn' ? '#ffb43b' : '#5d6794'
+      px(x - 3, y - 3, col, 1, 6); px(x - 2, y - 2, col, 1, 4); px(x - 1, y - 1, col, 1, 2)
+    }
+  })
+}
+let ctxCur = ctx
+function swap(c, fn) { const k = ctx; ctxSwap(c); fn(); ctxSwap(k) }
+function ctxSwap(c) { window.__ctx = c }
+px = function (x, y, c, w = 1, h = 1) { const k = window.__ctx || ctx; k.fillStyle = c; k.fillRect(R(x), R(y), w, h) }
+
+// ===== traffic (visual simulation) =====
+let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+const SPEED = 70, GAP = 4
+let t = 0, served = 12480, errors = 0, lastSvc = 0, rr = 0, acc1 = 0, acc2 = 0
+const fx = []
+function spawn(id) { const e = edges[id], last = e.q[e.q.length - 1]; if (last && last.s < GAP) { boom(e, 0); return } e.q.push({ s: 0, wait: 0 }) }
+function boom(e, s) { const [x, y] = at(e, s); errors++; for (let i = 0; i < 6; i++) fx.push({ x, y, vx: (rnd() - .5) * 40, vy: -15 - rnd() * 25, life: .6 }) }
+function arrive(id) {
+  if (id === 'e1') spawn('e3'); else if (id === 'e2') spawn('e4')
+  else if (id === 'e3') spawn(rnd() < .78 ? 'e5' : 'e6')
+  else if (id === 'e4') spawn('e7')
+  else if (id === 'e5') { if (rnd() < .12) spawn('e6'); else served++ }
+}
+function step(dt) {
+  t += dt; acc1 += dt; acc2 += dt
+  while (acc1 > .13) { acc1 -= .13; spawn('e1') }
+  while (acc2 > .15) { acc2 -= .15; spawn('e2') }
+  for (const [id, e] of Object.entries(edges)) {
+    for (let i = 0; i < e.q.length; i++) {
+      const k = e.q[i], lim = i === 0 ? e.L : e.q[i - 1].s - GAP, ns = Math.min(k.s + SPEED * dt, lim)
+      k.wait = ns - k.s < SPEED * dt * .5 ? k.wait + dt : 0; k.s = ns
+    }
+    if (!e.db) while (e.q.length && e.q[0].s >= e.L - .01) { e.q.shift(); arrive(id) }
+    if (e.q.length && e.q[0].wait > 2.2) { boom(e, e.q[0].s); e.q.shift() }
+  }
+  // postgres: connection pool full, one request every 0.22 s
+  if (t - lastSvc > .22) for (let n = 0; n < 2; n++) { const e = edges[['e6', 'e7'][rr++ % 2]]; if (e.q.length && e.q[0].s >= e.L - .01) { e.q.shift(); served++; lastSvc = t; break } }
+  for (const f of fx) { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 80 * dt; f.life -= dt }
+  for (let i = fx.length - 1; i >= 0; i--) if (fx[i].life <= 0) fx.splice(i, 1)
+}
+
+// ===== drawing =====
+function hcol(n) { return n.load > .85 ? C.bad : n.load > .65 ? C.warn : C.ok }
+function drawNode(n) {
+  const x = n.x - NW / 2, y = n.y - NH / 2
+  if (n.client) { ICON[n.icon](n.x, n.y); return }
+  const hot = n.load > .85, col = hcol(n), sel = insp.on && insp.id === n.id
+  if (hot) { ctx.globalAlpha = .12 + .08 * Math.sin(t * 5); px(x - 3, y - 3, C.bad, NW + 6, NH + 6); ctx.globalAlpha = 1 }
+  px(x, y, C.panel, NW, NH)
+  px(x, y, sel ? C.w : col, NW, 1); px(x, y + NH - 1, '#0b0c16', NW, 1)
+  px(x, y, '#2a2f4d', 1, NH); px(x + NW - 1, y, '#2a2f4d', 1, NH)
+  ICON[n.icon](n.x, n.y - 3, n.load > .65 && n.icon === 'svc')
+  // replicas as pips (shape), load as a 5-cell bar
+  if (n.pods) for (let i = 0; i < n.pods; i++) px(x + 4 + i * 5, y + NH - 6, C.o, 3, 3)
+  const cells = R(n.load * 5)
+  for (let i = 0; i < 5; i++) px(x + NW - 18 + i * 3, y + NH - 6, i < cells ? col : '#2a2f4d', 2, 3)
+  // status mark: tick / bang / cross so colour is not the only signal
+  const mx = x + NW - 6, my = y + 3
+  if (n.load > .85) { line(mx, my, mx + 3, my + 3, C.bad); line(mx + 3, my, mx, my + 3, C.bad) }
+  else if (n.load > .65) { px(mx + 1, my, C.warn, 1, 3); px(mx + 1, my + 4, C.warn) }
+}
+function drawPool(n) {
+  // 10 connection slots beside postgres; all busy = pool exhausted
+  const x = n.x + NW / 2 + 4, y = n.y - 12
+  for (let i = 0; i < 10; i++) { const on = (i + Math.floor(t * 9)) % 11 !== 0; px(x + (i % 2) * 4, y + Math.floor(i / 2) * 5, on ? C.bad : '#3a2030', 3, 3) }
+}
+function frame(now) {
+  const dt = Math.min(.05, (now - (frame.l || now)) / 1000); frame.l = now
+  step(dt)
+  window.__ctx = ctx
+  ctx.drawImage(bg, 0, 0)
+  for (const [id, e] of Object.entries(edges)) for (const k of e.q) {
+    const [x, y] = at(e, k.s), stuck = k.wait > .5
+    px(x - 1, y - 1, stuck ? C.bad : e.cls === 'bad' || e.cls === 'warn' ? '#ffd28a' : C.w, 2, 2)
+  }
+  for (const n of nodes) drawNode(n)
+  drawPool(N.pg)
+  for (const f of fx) { ctx.globalAlpha = Math.max(0, f.life / .6); px(f.x, f.y, C.bad, 2, 2) }
+  ctx.globalAlpha = 1
+  hud()
+  requestAnimationFrame(frame)
+}
+
+// ===== HUD + labels =====
+const seg = document.getElementById('seg'); for (let i = 0; i < 12; i++) seg.appendChild(document.createElement('i'))
+let lastHud = 0, lastServed = served, rate = 40
+function hud() {
+  if (t - lastHud < .3) return
+  lastHud = t
+  document.getElementById('n').textContent = (12480 + R(t * 9)).toLocaleString('en-US').replace(/,/g, ' ')
+  document.getElementById('rate').textContent = (2.2 + rnd() * .2).toFixed(1) + 'k'
+  const b = Math.max(2, 9 - Math.floor(errors / 50)); [...seg.children].forEach((e, i) => e.className = i < b ? '' : 'off')
+  document.getElementById('time').textContent = '20:' + String(14 + Math.floor(t / 4) % 46).padStart(2, '0')
+  if (insp.on) drawSparks()
+}
+const ui = document.getElementById('ui')
+function place() {
+  ui.querySelectorAll('.lbl,.zl,.el').forEach(e => e.remove())
+  const add = (cls, html, x, y) => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; e.style.left = x * S + 'px'; e.style.top = y * S + 'px'; ui.appendChild(e); return e }
+  for (const n of nodes) add('lbl', `<b>${n.name}</b><span>${n.meta}</span>`, n.x, n.y + (n.client ? 10 : NH / 2 + 1))
+  add('zl', 'Internet', 9, 38); add('zl', 'VPC · ap-southeast-1', 81, 38)
+  add('zl', 'public subnet', 89, 52); add('zl', 'private subnet', 159, 52); add('zl', 'data subnet', 283, 52)
+  for (const e of Object.values(edges)) if (e.lbl) {
+    const long = e.seg.reduce((a, s) => s[2] > a[2] ? s : a), mx = (long[0][0] + long[1][0]) / 2, my = (long[0][1] + long[1][1]) / 2
+    add('el' + (e.cls ? ' ' + e.cls : ''), e.lbl, long[0][1] === long[1][1] ? mx : mx + 18, long[0][1] === long[1][1] ? my - 3 : my)
+  }
+  const al = document.getElementById('alert'); al.style.left = N.pg.x * S + 'px'; al.style.top = (N.pg.y - NH / 2 - 4) * S + 'px'
+}
+function fit() {
+  S = Math.max(1, Math.floor(Math.min(innerWidth / BW, innerHeight / BH)))
+  cv.style.width = BW * S + 'px'; cv.style.height = BH * S + 'px'
+  const st = document.getElementById('stage'); st.style.width = BW * S + 'px'; st.style.height = BH * S + 'px'; st.style.setProperty('--s', S / 2)
+  place()
+}
+
+// ===== inspector: tap a node =====
+const insp = { on: false, id: null }, IP = document.getElementById('insp')
+const INFO = {
+  pg: { t: 'postgres', sub: 'managed database · db.m5.large · 1 primary',
+    m: [['p99 latency', '2.4 s', 'bad', 'up'], ['connections', '20 / 20', 'bad', 'flat'], ['CPU', '61 %', 'warn', 'mid'], ['queries/s', '1.4k', '', 'up']],
+    knobs: [['instance', 'db.m5.large'], ['max connections', '20'], ['read replicas', '0']],
+    calls: 'nhận từ: web-api (310 rps), mobile-api (1.1k rps)' },
+  mobapi: { t: 'mobile-api', sub: 'service · 2 pods · 1 vCPU', m: [['p99 latency', '2.6 s', 'bad', 'up'], ['error rate', '4.1 %', 'bad', 'up'], ['CPU', '38 %', 'ok', 'mid']], knobs: [['replicas', '2'], ['pod size', '1 vCPU']], calls: 'gọi tới: postgres (1.1k rps)' },
+  webapi: { t: 'web-api', sub: 'service · 3 pods · 1 vCPU', m: [['p99 latency', '180 ms', 'ok', 'mid'], ['error rate', '0.2 %', 'ok', 'flat'], ['CPU', '51 %', 'ok', 'mid']], knobs: [['replicas', '3'], ['pod size', '1 vCPU']], calls: 'gọi tới: redis (960 rps), postgres (310 rps)' },
+  redis: { t: 'redis', sub: 'managed cache · 1 node', m: [['hit rate', '88 %', 'ok', 'flat'], ['memory', '42 %', 'ok', 'mid'], ['p99 latency', '1 ms', 'ok', 'flat']], knobs: [['node size', 'cache.t4g.small'], ['TTL', '60 s']], calls: 'nhận từ: web-api (960 rps)' },
+  alb: { t: 'load balancer', sub: 'managed · ALB', m: [['requests/s', '2.3k', '', 'up'], ['5xx', '2.9 %', 'warn', 'up']], knobs: [['rule', 'web → web-api, app → mobile-api']], calls: 'gửi tới: web-api, mobile-api' }
+}
+function openInsp(id) {
+  const d = INFO[id]; if (!d) return
+  insp.on = true; insp.id = id
+  const n = N[id]; IP.style.left = n.x > 200 ? '1%' : ''; IP.style.right = n.x > 200 ? '' : '1%'
+  IP.innerHTML = `<span class="x">×</span><h3>${d.t}</h3><div class="sub">${d.sub}</div>` +
+    d.m.map(([k, v, c, sh], i) => `<div class="row"><span class="k">${k}</span><span class="v ${c}">${v}</span><canvas data-sh="${sh}" data-c="${c}" width="60" height="10"></canvas></div>`).join('') +
+    `<div class="sec">CẤU HÌNH</div>` + d.knobs.map(([k, v]) => `<div class="knob"><span class="k" style="color:#8f97bd">${k}</span><span class="step"><i>−</i><b>${v}</b><i>+</i></span></div>`).join('') +
+    `<div class="sec">${d.calls}</div>`
+  IP.classList.add('on'); document.getElementById('alert').style.display = id === 'pg' ? 'none' : ''
+  IP.querySelector('.x').onclick = e => { e.stopPropagation(); closeInsp() }
+  drawSparks()
+}
+function closeInsp() { insp.on = false; IP.classList.remove('on'); document.getElementById('alert').style.display = '' }
+function drawSparks() {
+  IP.querySelectorAll('canvas').forEach((c, idx) => {
+    const g = c.getContext('2d'), sh = c.dataset.sh, col = { bad: C.bad, warn: C.warn, ok: C.ok }[c.dataset.c] || C.cyan
+    g.fillStyle = '#0b0c16'; g.fillRect(0, 0, 60, 10)
+    for (let x = 0; x < 60; x++) {
+      const u = x / 59, k = Math.sin((x + t * 8 + idx * 13) * .7) * .6
+      const v = sh === 'up' ? 1 + u * u * 7 + k : sh === 'flat' ? (c.dataset.c === 'bad' ? 8.5 : 3) + k * .4 : 4 + k
+      g.fillStyle = col; g.fillRect(x, R(9 - Math.min(8.5, Math.max(0, v))), 1, 1)
+    }
+  })
+}
+cv.addEventListener('pointerdown', ev => {
+  const r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) / S, y = (ev.clientY - r.top) / S
+  const hit = nodes.find(n => !n.client && Math.abs(x - n.x) < NW / 2 + 4 && Math.abs(y - n.y) < NH / 2 + 4)
+  if (hit) openInsp(hit.id); else closeInsp()
+})
+document.getElementById('alert').onclick = () => openInsp('pg')
+
+buildStatic()
+addEventListener('resize', fit); fit()
+requestAnimationFrame(frame)
+window.__open = openInsp
+</script>
+</body>
+</html>
