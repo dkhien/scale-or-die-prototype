@@ -45,7 +45,7 @@
   h1 { font-size: 30px; line-height: 1.25; color: var(--ink); margin: 0 0 8px; font-weight: 700; letter-spacing: -.01em; }
   .meta { color: var(--muted); font-size: 15px; margin: 0 0 8px; }
 
-  section { padding-top: 36px; }
+  section { padding-top: 36px; scroll-margin-top: 40px; }
   section[hidden] { display: none; }
   h2 { font-size: 21px; color: var(--ink); margin: 0 0 12px; font-weight: 650; }
   h2 small { display: block; font-size: 14px; font-weight: 500; color: var(--muted); margin-bottom: 2px; }
@@ -149,9 +149,29 @@
   .cards li { padding: 12px 0; border-bottom: 1px solid var(--line); }
   .done { font-weight: 600; color: var(--ok); }
   a { color: var(--a); }
-  @media (min-width: 900px) {
-    main { padding-top: 48px; }
-    h1 { font-size: 36px; }
+  .rail { display: none; }
+  @media (min-width: 1000px) {
+    .top-in { max-width: 1120px; padding: 14px 32px; }
+    .layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 64px; max-width: 1120px; margin: 0 auto; padding: 0 32px; }
+    main { max-width: 780px; margin: 0; padding: 48px 0 160px; }
+    h1 { font-size: 38px; }
+    .rail { display: block; position: sticky; top: 64px; align-self: start; padding-top: 52px; }
+    .rail .course { font-size: 14px; color: var(--muted); margin: 0 0 4px; }
+    .rail .lt { font-size: 16px; font-weight: 650; color: var(--ink); margin: 0 0 20px; line-height: 1.35; }
+    .rail ol { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
+    .rail li a {
+      display: flex; gap: 10px; align-items: center; padding: 9px 0 9px 16px; margin-left: -1px;
+      border-left: 2px solid transparent; color: var(--muted); text-decoration: none; font-size: 15px;
+    }
+    .rail li a .n { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); font-size: 12px; display: grid; place-items: center; flex: 0 0 auto; }
+    .rail li.done a { color: var(--text); }
+    .rail li.done a .n { background: var(--ink); border-color: var(--ink); color: #fff; }
+    .rail li.cur a { color: var(--ink); font-weight: 600; border-left-color: var(--ink); }
+    .rail li.cur a .n { border-color: var(--ink); color: var(--ink); }
+    .rail li.locked a { color: #b3b8be; pointer-events: none; }
+    .rail .time { margin-top: 20px; font-size: 14px; color: var(--muted); }
+    .ev .bub { max-width: 70%; }
+    .choices { grid-template-columns: 1fr 1fr; }
   }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
@@ -165,6 +185,13 @@
   <div class="bar"><i id="bar"></i></div>
 </header>
 
+<div class="layout">
+<aside class="rail" aria-label="Các bước trong bài">
+  <p class="course">Course 2 · Bài 3/8</p>
+  <p class="lt">Lost update</p>
+  <ol id="rail"></ol>
+  <p class="time">Khoảng 12 phút đọc<br>30 phút lab trên máy tính</p>
+</aside>
 <main>
   <h1>Lost update: khoản tiền biến mất</h1>
   <p class="meta">Sự cố · khoảng 12 phút đọc, 30 phút lab trên máy tính</p>
@@ -319,6 +346,7 @@ repository.save(account);</pre>
     <p id="finish-msg" class="done" hidden style="margin-top:14px">Xong. Đã thêm 3 thẻ ôn. Bài tiếp: Write skew.</p>
   </section>
 </main>
+</div>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -327,9 +355,21 @@ const KEY = 'lu-sample';
 const st = JSON.parse(localStorage.getItem(KEY) || '{}');
 const save = () => localStorage.setItem(KEY, JSON.stringify(st));
 
+const NAMES = ['Chuyện gì xảy ra', 'Ý chính', 'Tự chạy thử', 'Giải thích bằng lời', 'Lab trên máy tính', 'Hệ thống của bạn', 'Ôn lại'];
+function rail(n) {
+  $('#rail').innerHTML = NAMES.map((t, i) => {
+    const k = i + 1, cls = k < n ? 'done' : k === n ? 'cur' : 'locked';
+    return `<li class="${cls}"><a href="#s${k}"><span class="n">${k < n ? '✓' : k}</span>${t}</a></li>`;
+  }).join('');
+}
+$('#rail').addEventListener('click', e => {
+  const a = e.target.closest('a'); if (!a) return; e.preventDefault();
+  document.querySelector(`section[data-s="${a.hash.slice(2)}"]`).scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 function show(n, scroll) {
   $$('section').forEach(s => { if (+s.dataset.s <= n) s.hidden = false; });
   st.upto = Math.max(st.upto || 1, n); save();
+  rail(st.upto);
   $('#bar').style.width = (100 * (n - 1) / 6) + '%';
   if (scroll) document.querySelector(`section[data-s="${n}"]`).scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
