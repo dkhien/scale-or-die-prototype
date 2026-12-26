@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lost update: khoản tiền biến mất</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #17191c;
+    --text: #2b2f34;
+    --muted: #646a72;
+    --line: #e4e6e9;
+    --soft: #f6f7f8;
+    --bg: #ffffff;
+    --a: #2459d6;
+    --a-soft: #eaf0fd;
+    --b: #c26a05;
+    --b-soft: #fdf2e4;
+    --bad: #c03a24;
+    --bad-soft: #fcecea;
+    --ok: #1d7a43;
+    --ok-soft: #e8f5ed;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 400 17px/1.6 "Be Vietnam Pro", system-ui, sans-serif;
+  }
+  code, pre, .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+  .top {
+    position: sticky; top: 0; z-index: 5; background: rgba(255,255,255,.96);
+    border-bottom: 1px solid var(--line);
+  }
+  .top-in { max-width: 680px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 12px; }
+  .top a { color: var(--muted); text-decoration: none; font-size: 15px; }
+  .top .where { flex: 1; font-size: 15px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { height: 3px; background: var(--line); }
+  .bar i { display: block; height: 100%; width: 0; background: var(--ink); transition: width .3s; }
+
+  main { max-width: 680px; margin: 0 auto; padding: 28px 20px 120px; }
+  h1 { font-size: 30px; line-height: 1.25; color: var(--ink); margin: 0 0 8px; font-weight: 700; letter-spacing: -.01em; }
+  .meta { color: var(--muted); font-size: 15px; margin: 0 0 8px; }
+
+  section { padding-top: 36px; }
+  section[hidden] { display: none; }
+  h2 { font-size: 21px; color: var(--ink); margin: 0 0 12px; font-weight: 650; }
+  h2 small { display: block; font-size: 14px; font-weight: 500; color: var(--muted); margin-bottom: 2px; }
+  p { margin: 0 0 14px; }
+  .lead { font-size: 18px; color: var(--ink); }
+
+  button { font: inherit; cursor: pointer; }
+  .btn {
+    min-height: 48px; padding: 0 20px; border-radius: 10px; border: 1px solid var(--ink);
+    background: var(--ink); color: #fff; font-weight: 600; font-size: 16px;
+  }
+  .btn:disabled { opacity: .35; cursor: default; }
+  .btn.ghost { background: #fff; color: var(--ink); border-color: var(--line); }
+  .next { margin-top: 20px; }
+
+  .choices { display: grid; gap: 10px; margin: 16px 0 0; }
+  .choice {
+    text-align: left; min-height: 52px; padding: 12px 16px; border-radius: 10px;
+    border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: 17px;
+  }
+  .choice[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 600; }
+  .note { font-size: 15px; color: var(--muted); }
+
+  .steps3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 18px 0; }
+  .steps3 div { border-top: 3px solid var(--ink); padding-top: 8px; font-size: 15px; }
+  .steps3 b { display: block; color: var(--ink); }
+
+  table.tl { width: 100%; border-collapse: collapse; font-size: 15px; margin: 8px 0 16px; }
+  .tl th { text-align: left; font-weight: 600; color: var(--muted); font-size: 14px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .tl td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .tl td.a { color: var(--a); }
+  .tl td.b { color: var(--b); }
+  .tl tr.lost td { background: var(--bad-soft); }
+
+  /* simulation */
+  .sim { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-top: 8px; }
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; border-bottom: 1px solid var(--line); background: var(--soft); }
+  @media (min-width: 600px) { .modes { grid-template-columns: repeat(4, auto); justify-content: start; } }
+  .mode {
+    min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid transparent;
+    background: transparent; color: var(--muted); font-size: 15px; font-weight: 500;
+  }
+  .mode[aria-pressed="true"] { background: #fff; border-color: var(--line); color: var(--ink); font-weight: 600; }
+  .mode:disabled { opacity: .4; cursor: default; }
+  .row {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+    padding: 14px 16px; border-bottom: 1px solid var(--line);
+  }
+  .row .lbl { font-size: 14px; color: var(--muted); }
+  .row .val { font: 600 26px/1 "JetBrains Mono", monospace; color: var(--ink); transition: color .2s; }
+  .row .lock { font-size: 14px; color: var(--muted); min-height: 1em; }
+  .row.flash .val { animation: flash .6s; }
+  @keyframes flash { from { color: var(--a); } to { color: var(--ink); } }
+  .lanes { display: grid; grid-template-columns: 1fr 1fr; font-size: 14px; font-weight: 600; padding: 10px 16px 0; }
+  .lanes .la { color: var(--a); }
+  .lanes .lb { color: var(--b); text-align: right; }
+  .log { padding: 8px 12px 4px; min-height: 150px; }
+  .ev { display: flex; margin: 8px 0; }
+  .ev.B { justify-content: flex-end; }
+  .ev .bub { max-width: 86%; padding: 8px 12px; border-radius: 10px; border-left: 3px solid var(--a); background: var(--a-soft); }
+  .ev.B .bub { border-left: 0; border-right: 3px solid var(--b); background: var(--b-soft); text-align: right; }
+  .ev .sql { font: 13.5px/1.45 "JetBrains Mono", monospace; color: var(--ink); word-break: break-word; }
+  .ev .say { font-size: 14.5px; color: var(--text); margin-top: 2px; }
+  .ev.wait .bub { background: #fff; border-style: dashed; border-width: 1px 1px 1px 3px; border-color: var(--line); border-left-color: var(--b); }
+  .ev.B.wait .bub { border-width: 1px 3px 1px 1px; border-right-color: var(--b); border-left-color: var(--line); }
+  .ev.err .bub { background: var(--bad-soft); border-color: var(--bad); }
+  .ev.err .say { color: var(--bad); font-weight: 600; }
+  .ev.new { animation: rise .25s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .ctl { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); background: var(--soft); }
+  .ctl .btn { flex: 1; }
+  .ctl .btn.ghost { flex: 0 0 auto; }
+  .result { margin: 14px 0 0; padding: 12px 14px; border-radius: 10px; font-size: 16px; }
+  .result.bad { background: var(--bad-soft); color: #7a2416; }
+  .result.ok { background: var(--ok-soft); color: #14532d; }
+
+  textarea {
+    width: 100%; min-height: 110px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px;
+    font: inherit; font-size: 16px; color: var(--ink); resize: vertical;
+  }
+  textarea:focus, .btn:focus-visible, .choice:focus-visible, .mode:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
+  .model { margin-top: 14px; padding: 14px 16px; border-left: 3px solid var(--ink); background: var(--soft); border-radius: 0 10px 10px 0; }
+  .model ul { margin: 8px 0 0; padding-left: 20px; }
+  .checks label { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; font-size: 16px; }
+  .checks input { width: 20px; height: 20px; margin-top: 3px; flex: 0 0 auto; accent-color: var(--ink); }
+
+  ol.primm { list-style: none; padding: 0; margin: 0; counter-reset: s; }
+  ol.primm > li { position: relative; padding: 0 0 18px 40px; counter-increment: s; }
+  ol.primm > li::before {
+    content: counter(s); position: absolute; left: 0; top: 1px; width: 26px; height: 26px; border-radius: 50%;
+    border: 1px solid var(--ink); font: 600 14px/24px "Be Vietnam Pro"; text-align: center; color: var(--ink);
+  }
+  ol.primm b { color: var(--ink); }
+  details { margin-top: 8px; }
+  summary { cursor: pointer; color: var(--ink); font-weight: 600; font-size: 15px; min-height: 32px; }
+  pre { background: #16181b; color: #e9ebee; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 13.5px; line-height: 1.55; margin: 8px 0; }
+  pre .t { color: #9aa3ad; }
+  .pc { display: inline-block; font-size: 14px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; margin-bottom: 10px; }
+  .codeline { font-size: 14px; background: var(--soft); padding: 10px 12px; border-radius: 8px; overflow-x: auto; margin: 8px 0 14px; }
+  .cards { margin: 8px 0 0; padding: 0; list-style: none; }
+  .cards li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .done { font-weight: 600; color: var(--ok); }
+  a { color: var(--a); }
+  @media (min-width: 900px) {
+    main { padding-top: 48px; }
+    h1 { font-size: 36px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a href="#" aria-label="Về course">←</a>
+    <span class="where">Course 2 · Dữ liệu trên một máy · Bài 3/8</span>
+  </div>
+  <div class="bar"><i id="bar"></i></div>
+</header>
+
+<main>
+  <h1>Lost update: khoản tiền biến mất</h1>
+  <p class="meta">Sự cố · khoảng 12 phút đọc, 30 phút lab trên máy tính</p>
+
+  <!-- 1 -->
+  <section data-s="1">
+    <h2><small>1 / 7</small>Chuyện gì xảy ra</h2>
+    <p class="lead">Ngày trả lương. Tài khoản của chị Lan có 100. Cùng một lúc có hai việc chạy:</p>
+    <p><span style="color:var(--a);font-weight:600">A</span> cộng lương 50. &nbsp;<span style="color:var(--b);font-weight:600">B</span> trừ 30 tiền điện.</p>
+    <p>Mỗi việc làm giống nhau: đọc số dư, tính số mới trong code, rồi ghi lại.</p>
+    <p><b>Bạn đoán số dư cuối cùng là bao nhiêu?</b></p>
+    <div class="choices" id="guess">
+      <button class="choice" data-v="120" aria-pressed="false">120</button>
+      <button class="choice" data-v="150" aria-pressed="false">150</button>
+      <button class="choice" data-v="70" aria-pressed="false">70</button>
+      <button class="choice" data-v="err" aria-pressed="false">Database báo lỗi</button>
+    </div>
+    <p class="note" style="margin-top:10px">Đoán sai không sao. Bạn sẽ tự kiểm tra ở bước 3.</p>
+    <button class="btn next" data-next="2" id="g-next" disabled>Tiếp</button>
+  </section>
+
+  <!-- 2 -->
+  <section data-s="2" hidden>
+    <h2><small>2 / 7</small>Ý chính</h2>
+    <p>Mỗi việc gồm ba bước, và giữa các bước việc kia có thể chen vào:</p>
+    <div class="steps3">
+      <div><b>Đọc</b>lấy số dư hiện tại</div>
+      <div><b>Tính</b>trong code, ngoài database</div>
+      <div><b>Ghi</b>ghi đè số mới</div>
+    </div>
+    <p>Nếu cả hai cùng đọc <b>trước khi</b> bên kia ghi, cả hai đều tính từ 100. Bên ghi sau sẽ ghi đè kết quả của bên ghi trước. Một khoản tiền biến mất, và không có lỗi nào. Hiện tượng này gọi là <b>lost update</b>.</p>
+    <p>Ví dụ mẫu, theo thời gian từ trên xuống:</p>
+    <table class="tl">
+      <thead><tr><th>A (cộng 50)</th><th>B (trừ 30)</th><th>Số dư</th></tr></thead>
+      <tbody>
+        <tr><td class="a">đọc 100</td><td></td><td>100</td></tr>
+        <tr><td></td><td class="b">đọc 100</td><td>100</td></tr>
+        <tr><td class="a">ghi 100 + 50 = 150</td><td></td><td>150</td></tr>
+        <tr class="lost"><td></td><td class="b">ghi 100 − 30 = 70</td><td><b>70</b></td></tr>
+      </tbody>
+    </table>
+    <p class="note">Vì sao database không chặn? Ở mức mặc định của Postgres (READ COMMITTED), từng câu lệnh riêng lẻ đều hợp lệ. Database không biết số 70 được tính từ một giá trị đã cũ.</p>
+    <button class="btn next" data-next="3">Tiếp: tự chạy thử</button>
+  </section>
+
+  <!-- 3 -->
+  <section data-s="3" hidden>
+    <h2><small>3 / 7</small>Tự chạy thử</h2>
+    <p id="sim-intro">Bấm <b>Bước tiếp</b> để chạy từng câu lệnh. Xem số dư thay đổi thế nào.</p>
+    <div class="sim">
+      <div class="modes" id="modes" role="group" aria-label="Cách chạy">
+        <button class="mode" data-m="none" aria-pressed="true">Không sửa</button>
+        <button class="mode" data-m="atomic" aria-pressed="false" disabled>Cộng trong SQL</button>
+        <button class="mode" data-m="lock" aria-pressed="false" disabled>FOR UPDATE</button>
+        <button class="mode" data-m="rr" aria-pressed="false" disabled>REPEATABLE READ</button>
+      </div>
+      <div class="row" id="row">
+        <div><div class="lbl">accounts · id = 1 · balance</div><div class="lock" id="lock"></div></div>
+        <div class="val" id="val">100</div>
+      </div>
+      <div class="lanes"><span class="la">A · cộng 50</span><span class="lb">B · trừ 30</span></div>
+      <div class="log" id="log" aria-live="polite"></div>
+      <div class="ctl">
+        <button class="btn ghost" id="reset">Làm lại</button>
+        <button class="btn" id="step">Bước tiếp</button>
+      </div>
+    </div>
+    <div id="sim-result"></div>
+    <button class="btn next" data-next="4" id="sim-next" hidden>Tiếp</button>
+  </section>
+
+  <!-- 4 -->
+  <section data-s="4" hidden>
+    <h2><small>4 / 7</small>Giải thích bằng lời của bạn</h2>
+    <p>Vì sao khoản 50 biến mất? Viết 1–3 câu, không cần đúng thuật ngữ.</p>
+    <textarea id="explain" placeholder="Vì..."></textarea>
+    <button class="btn next" id="explain-btn" disabled>Lưu và so với câu mẫu</button>
+    <div id="explain-model" hidden>
+      <div class="model">
+        <b>Câu mẫu</b>
+        <p style="margin:6px 0 0">Cả hai việc đọc số dư 100 trước khi việc kia ghi. Mỗi việc tính số mới trong code từ giá trị cũ đó, rồi ghi đè. Việc ghi sau xóa mất kết quả của việc ghi trước.</p>
+      </div>
+      <p style="margin-top:16px"><b>Câu của bạn có nói tới:</b></p>
+      <div class="checks">
+        <label><input type="checkbox"> hai bên đọc cùng một giá trị cũ</label>
+        <label><input type="checkbox"> số mới được tính ngoài database</label>
+        <label><input type="checkbox"> bên ghi sau ghi đè bên ghi trước</label>
+      </div>
+      <button class="btn next" data-next="5">Tiếp</button>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section data-s="5" hidden>
+    <h2><small>5 / 7</small>Lab trên máy tính</h2>
+    <span class="pc">Cần máy tính, khoảng 30 phút</span>
+    <p>Làm lại đúng chuyện trên với Postgres thật. Mở hai terminal, gọi là A và B, mỗi cái chạy <code>./labs/lab.sh psql</code>.</p>
+    <ol class="primm">
+      <li><b>Đoán.</b> Với account id = 1, nếu chạy đúng thứ tự như bước 3, số dư cuối sẽ lệch bao nhiêu so với đúng?</li>
+      <li><b>Chạy.</b> Ở cả A và B: bắt đầu transaction và đọc số dư. Sau đó A ghi số đọc được + 50 rồi commit. B ghi số đọc được − 30 rồi commit. Đọc lại số dư.
+        <details><summary>Xem lệnh</summary>
+<pre><span class="t">A và B</span>
+BEGIN;
+SELECT balance FROM accounts WHERE id = 1;
+
+<span class="t">A, thay X bằng số A đọc được</span>
+UPDATE accounts SET balance = X + 50 WHERE id = 1;
+COMMIT;
+
+<span class="t">B, thay X bằng số B đọc được</span>
+UPDATE accounts SET balance = X - 30 WHERE id = 1;
+COMMIT;</pre>
+        </details>
+      </li>
+      <li><b>Tìm hiểu.</b> Lệnh UPDATE của B có phải chờ không? Có lỗi nào không? Vì sao?</li>
+      <li><b>Sửa.</b> Làm lại với ba cách ở bước 3. Ghi lại: cách nào làm B phải chờ, cách nào làm B bị lỗi.
+        <details><summary>Gợi ý nếu bí</summary>
+          <p class="note" style="margin-top:6px">Cách 1: <code>SET balance = balance + 50</code>. Cách 2: thêm <code>FOR UPDATE</code> vào câu SELECT. Cách 3: <code>BEGIN ISOLATION LEVEL REPEATABLE READ;</code></p>
+        </details>
+      </li>
+      <li><b>Tự làm.</b> Viết một kịch bản lost update khác: hai người cùng mua chiếc vé cuối cùng (bảng <code>tickets</code>, cột <code>remaining</code>). Chứng minh nó hỏng, rồi sửa bằng cách bạn chọn.</li>
+    </ol>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="lab-later">Để làm trên máy tính</button>
+      <button class="btn ghost" data-next="6">Bỏ qua lúc này</button>
+    </div>
+  </section>
+
+  <!-- 6 -->
+  <section data-s="6" hidden>
+    <h2><small>6 / 7</small>Trong hệ thống của bạn</h2>
+    <p>Lost update hay nấp trong code Java kiểu này:</p>
+    <pre class="codeline mono" style="background:var(--soft);color:var(--ink)">account.setBalance(account.getBalance() + amount);
+repository.save(account);</pre>
+    <p>Đọc, tính trong Java, rồi ghi lại. Hai request cùng lúc là đủ để mất tiền.</p>
+    <p><b>Trong code bạn đang làm, có chỗ nào đọc một con số (số dư, tồn kho, lượt dùng) rồi ghi lại như vậy không? Chỗ đó đang chống lost update bằng cách nào?</b></p>
+    <textarea id="apply" placeholder="Ví dụ: PaymentService.charge() ... đang dùng @Version"></textarea>
+    <button class="btn next" data-next="7">Tiếp</button>
+  </section>
+
+  <!-- 7 -->
+  <section data-s="7" hidden>
+    <h2><small>7 / 7</small>Ôn lại</h2>
+    <p>Ba thẻ này sẽ vào lịch ôn. Lần đầu là ngày mai, sau đó giãn dần theo mức bạn nhớ.</p>
+    <ul class="cards">
+      <li>Lost update xảy ra khi nào? Vì sao Postgres không báo lỗi ở READ COMMITTED?</li>
+      <li>Ba cách chống lost update trong Postgres. Mỗi cách khiến transaction thứ hai làm gì?</li>
+      <li><code>repository.save(account)</code> sau khi cộng trong Java có an toàn không? Sửa thế nào?</li>
+    </ul>
+    <p class="note" style="margin-top:16px">Đọc thêm: DDIA, chương Transactions, mục "Preventing Lost Updates".</p>
+    <button class="btn next" id="finish">Xong bài</button>
+    <p id="finish-msg" class="done" hidden style="margin-top:14px">Xong. Đã thêm 3 thẻ ôn. Bài tiếp: Write skew.</p>
+  </section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const KEY = 'lu-sample';
+const st = JSON.parse(localStorage.getItem(KEY) || '{}');
+const save = () => localStorage.setItem(KEY, JSON.stringify(st));
+
+function show(n, scroll) {
+  $$('section').forEach(s => { if (+s.dataset.s <= n) s.hidden = false; });
+  st.upto = Math.max(st.upto || 1, n); save();
+  $('#bar').style.width = (100 * (n - 1) / 6) + '%';
+  if (scroll) document.querySelector(`section[data-s="${n}"]`).scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+$$('[data-next]').forEach(b => b.addEventListener('click', () => show(+b.dataset.next, true)));
+
+// 1. guess
+$$('#guess .choice').forEach(b => b.addEventListener('click', () => {
+  $$('#guess .choice').forEach(x => x.setAttribute('aria-pressed', x === b));
+  st.guess = b.dataset.v; save();
+  $('#g-next').disabled = false;
+}));
+
+// 3. simulation
+const S = {
+  none: [
+    ['A', 'BEGIN; SELECT balance …', 'đọc được 100'],
+    ['B', 'BEGIN; SELECT balance …', 'đọc được 100'],
+    ['A', 'UPDATE … SET balance = 150; COMMIT;', 'ghi 100 + 50', { v: 150 }],
+    ['B', 'UPDATE … SET balance = 70; COMMIT;', 'ghi 100 − 30, đè lên 150', { v: 70 }],
+  ],
+  atomic: [
+    ['A', 'BEGIN; UPDATE … SET balance = balance + 50;', 'database tự cộng, khóa row', { v: 150, lock: 'A đang giữ khóa row, chưa commit' }],
+    ['B', 'BEGIN; UPDATE … SET balance = balance - 30;', 'phải chờ A nhả khóa', { wait: 1 }],
+    ['A', 'COMMIT;', 'nhả khóa', { lock: '' }],
+    ['B', '(chạy tiếp) … COMMIT;', 'trừ từ 150, không phải 100', { v: 120 }],
+  ],
+  lock: [
+    ['A', 'BEGIN; SELECT balance … FOR UPDATE;', 'đọc 100 và khóa row', { lock: 'A đang giữ khóa row' }],
+    ['B', 'BEGIN; SELECT balance … FOR UPDATE;', 'phải chờ, chưa được đọc', { wait: 1 }],
+    ['A', 'UPDATE … SET balance = 150; COMMIT;', 'ghi rồi nhả khóa', { v: 150, lock: '' }],
+    ['B', '(được đọc) … UPDATE … = 120; COMMIT;', 'đọc 150, ghi 150 − 30', { v: 120 }],
+  ],
+  rr: [
+    ['A', 'BEGIN ISOLATION LEVEL REPEATABLE READ; SELECT …', 'đọc được 100'],
+    ['B', 'BEGIN ISOLATION LEVEL REPEATABLE READ; SELECT …', 'đọc được 100'],
+    ['A', 'UPDATE … SET balance = 150; COMMIT;', 'ghi 100 + 50', { v: 150 }],
+    ['B', 'UPDATE … SET balance = 70;', 'ERROR 40001: could not serialize access due to concurrent update', { err: 1 }],
+    ['B', 'ROLLBACK; (app thử lại) BEGIN …; SELECT …; UPDATE … = 120; COMMIT;', 'đọc lại 150, ghi 120', { v: 120 }],
+  ],
+};
+const END = {
+  atomic: 'Đúng 120. Database tự cộng trên giá trị mới nhất, B chỉ phải chờ một chút.',
+  lock: 'Đúng 120. FOR UPDATE bắt B chờ đến khi A xong rồi mới được đọc.',
+  rr: 'Đúng 120. Postgres phát hiện B ghi dựa trên dữ liệu cũ và báo lỗi. App phải thử lại.',
+};
+let mode = 'none', idx = 0;
+const tried = new Set(st.tried || []);
+
+function resetSim() {
+  idx = 0; $('#log').innerHTML = ''; $('#val').textContent = '100'; $('#lock').textContent = '';
+  $('#step').disabled = false; $('#step').textContent = 'Bước tiếp'; $('#sim-result').innerHTML = '';
+}
+function stepSim() {
+  const ev = S[mode][idx]; if (!ev) return;
+  const [who, sql, say, fx = {}] = ev;
+  $$('#log .ev.wait').forEach(e => e.classList.remove('wait'));
+  const d = document.createElement('div');
+  d.className = `ev ${who} new` + (fx.wait ? ' wait' : '') + (fx.err ? ' err' : '');
+  d.innerHTML = `<div class="bub"><div class="sql"></div><div class="say"></div></div>`;
+  d.querySelector('.sql').textContent = sql; d.querySelector('.say').textContent = say;
+  $('#log').appendChild(d);
+  if ('v' in fx) { $('#val').textContent = fx.v; const r = $('#row'); r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); }
+  if ('lock' in fx) $('#lock').textContent = fx.lock;
+  idx++;
+  if (idx === S[mode].length) finishSim();
+}
+function finishSim() {
+  $('#step').disabled = true; $('#step').textContent = 'Xong';
+  tried.add(mode); st.tried = [...tried]; save();
+  let html;
+  if (mode === 'none') {
+    const g = st.guess;
+    const said = g === 'err' ? 'database báo lỗi' : g;
+    html = `<div class="result bad">Số dư cuối là <b>70</b>, không phải 120. Khoản lương 50 biến mất và không có lỗi nào.${g ? ` Bạn đã đoán ${said}.` : ''}</div>
+      <p style="margin-top:14px">Giờ thử ba cách sửa ở hàng nút phía trên.</p>`;
+    $$('.mode').forEach(m => m.disabled = false);
+  } else {
+    html = `<div class="result ok">${END[mode]}</div>`;
+  }
+  $('#sim-result').innerHTML = html;
+  const left = ['atomic', 'lock', 'rr'].filter(m => !tried.has(m)).length;
+  if (mode !== 'none') $('#sim-result').insertAdjacentHTML('beforeend',
+    left ? `<p class="note" style="margin-top:10px">Còn ${left} cách chưa thử.</p>` : '');
+  if (!left) $('#sim-next').hidden = false;
+}
+$('#step').addEventListener('click', stepSim);
+$('#reset').addEventListener('click', resetSim);
+$$('.mode').forEach(b => b.addEventListener('click', () => {
+  if (b.disabled) return;
+  $$('.mode').forEach(x => x.setAttribute('aria-pressed', x === b));
+  mode = b.dataset.m; resetSim();
+}));
+
+// 4. explain
+$('#explain').value = st.explain || '';
+const upd = () => { $('#explain-btn').disabled = $('#explain').value.trim().length < 10; };
+$('#explain').addEventListener('input', () => { st.explain = $('#explain').value; save(); upd(); }); upd();
+$('#explain-btn').addEventListener('click', () => { $('#explain-model').hidden = false; $('#explain-btn').hidden = true; });
+
+// 5-7
+$('#lab-later').addEventListener('click', e => { e.target.textContent = 'Đã thêm vào danh sách lab'; e.target.disabled = true; show(6, true); });
+$('#apply').value = st.apply || '';
+$('#apply').addEventListener('input', () => { st.apply = $('#apply').value; save(); });
+$('#finish').addEventListener('click', () => { $('#finish-msg').hidden = false; $('#finish').hidden = true; $('#bar').style.width = '100%'; });
+
+// restore
+if (st.guess) { const b = $(`#guess [data-v="${st.guess}"]`); b && b.click(); }
+if (new URLSearchParams(location.search).has('all')) { show(7); $$('.mode').forEach(m => m.disabled = false); $('#explain-model').hidden = false; }
+else show(st.upto || 1);
+</script>
+</body>
+</html>
